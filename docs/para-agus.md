@@ -58,27 +58,46 @@ En [`docs/informe.md`](informe.md):
 - Leer **otra sección de otro integrante** (la revisión cruzada que pide el profe).
 - Al final del informe, anotar quién revisó qué y la fecha (por ejemplo: "Agus revisó 1.5 y 6.2, 01/12").
 
-## 3. Commit, push y mover el tag `entrega-final`
+## 3. Dejar todo en `dev` y en `main`, y mover el tag `entrega-final`
 
-El profe corrige el commit que marca el tag **`entrega-final`**. Si hacés un commit en `main` y no movés el tag,
-tu cambio **no entra en la entrega**. Cuando termines lo de arriba:
+En el repo quedan sólo dos ramas: **`dev`** y **`main`**, iguales. Lo tuyo tiene que terminar en las dos, lo
+aceptás vos misma (no hace falta esperar a nadie) y **no dejás ramas nuevas**. El profe corrige el commit que
+marca el tag **`entrega-final`**: si no lo movés, tu cambio no entra en la entrega.
 
 ```bash
-git switch main
+# 1. Trabajar en dev
+git fetch origin
+git switch dev
 git pull --ff-only
+#    ... hacer los cambios de los puntos 1 y 2 ...
 git add docs/correcciones-29-11.md docs/informe.md pilar3/loadtest/resultados/2026-11-29-cloudflare-100k
 git commit -m "9b: eventos de Cloudflare; 5: revisión del informe (Agus)"
+git push origin dev
+
+# 2. Pasarlo a main (lo aceptás vos)
+git switch main
+git pull --ff-only
+git merge --ff-only dev
 git push origin main
+
+# 3. Mover el tag al último commit
 git tag -f -a entrega-final -m "Entrega final del TP Integrador (SDMER, grupo unopromociona)"
 git push -f origin entrega-final
 git ls-remote --tags origin entrega-final   # tiene que mostrar el mismo hash que `git rev-parse HEAD`
 ```
 
-Sólo se fuerza el tag, nunca `main`. Avisale al grupo que lo moviste.
+Si `git merge --ff-only dev` falla es porque alguien subió algo a `main` mientras tanto: hacé `git switch dev`,
+`git merge main`, `git push origin dev` y repetí el paso 2.
+
+Si preferís hacerlo con un PR en GitHub: abrí el PR, aceptalo vos misma con **"Create a merge commit"** y tildá
+**"Delete branch"** al mergear, para que no quede la rama. Después igual traé `main` a `dev`
+(`git switch dev && git merge --ff-only origin/main && git push origin dev`) y mové el tag.
+
+Sólo se fuerza el tag, nunca `main` ni `dev`. Avisale al grupo cuando termines.
 
 ## Checklist
 
 - [ ] Eventos de Cloudflare del 29/11 21:36 UTC y del 27/11 16:08 UTC (o "sin eventos"), anotados en
       `correcciones-29-11.md` y en el informe
 - [ ] Informe: su sección y la de otro, con la línea de quién revisó
-- [ ] Commit y push a `main`, y tag `entrega-final` movido al último commit
+- [ ] Todo en `dev` y en `main`, sin ramas nuevas, y tag `entrega-final` movido al último commit

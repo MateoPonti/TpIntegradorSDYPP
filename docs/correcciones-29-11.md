@@ -5,8 +5,8 @@ implementadas de validaciones que todavía necesitan acceso o participación del
 
 Las correcciones se integraron en `main` mediante [PR #23](https://github.com/MateoPonti/TpIntegradorSDYPP/pull/23).
 El [CI de la integración](https://github.com/MateoPonti/TpIntegradorSDYPP/actions/runs/46302593872) aprobó tests y
-gitleaks: 296 tests pasan y 10 requieren despliegue. Por indicación del grupo se trabaja sólo en `main`; no se
-creó una rama remota `dev`. El integrante con acceso ejecuta los pasos de GCP, Cloudflare y hardware siguientes.
+gitleaks: 296 tests pasan y 10 requieren despliegue. Desde el 29/11 el repo tiene sólo dos
+ramas, `main` y `dev`, iguales; las de las tasks ya mergeadas se borraron. El integrante con acceso ejecuta los pasos de GCP, Cloudflare y hardware siguientes.
 
 | Punto | Estado del trabajo | Evidencia pendiente |
 |---|---|---|
