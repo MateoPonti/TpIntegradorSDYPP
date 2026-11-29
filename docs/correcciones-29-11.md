@@ -13,7 +13,7 @@ creó una rama remota `dev`. El integrante con acceso ejecuta los pasos de GCP, 
 | 1. Comisiones del génesis | Implementado: `fee=0`, reserva sólo monto; cuentas firmadas conservan comisión | **Comprobado en producción el 29/11:** bloques 832 a 834 con tx del génesis, `fees_cents` 0 y premio = subsidio |
 | 2. Spam del génesis | Implementado: 60 tx/IP/minuto configurable, Redis atómico, individual y bulk comparten cuota | **Comprobado en producción el 29/11** por Cloudflare: la 61.ª tx da 429 con `Retry-After: 60` |
 | 3. Suplantación de workers | Implementado: next/renew/release firmados, timestamp y nonce de un uso | **Comprobado el 29/11:** sin firma da 401; agentes CPU (k3d) y GPU actualizados y minando en producción |
-| 4. Tag entrega-final | El equipo lo creó en `a5114e2`; se conservó sin mover | Comprobar que identifica la versión efectivamente entregada al cerrar pendientes |
+| 4. Tag entrega-final | **Movido el 29/11** (Mateo) al último commit de `main`, con la release `entrega-final` y el video | Si alguien hace otro commit antes del 04/12, volver a moverlo (comandos en [para-agus.md](para-agus.md)) |
 | 5. Informe y video en README | Revisión técnica actualizada; decisiones registradas | Revisión cruzada humana, exportación final y URL compartible del video |
 | 6. NetworkPolicies en GKE | Limitación y riesgo explicados en informe | Comprobar enforcement; elegir mantenimiento o conservar limitación explícita |
 | 7. TLS interno | Limitación y plan de migración explicados, alternativa admitida por devolución | No se implementó TLS interno ni se afirma que esté activo |
