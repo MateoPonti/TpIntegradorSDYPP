@@ -82,7 +82,8 @@ esos dos momentos (pendiente de Agus).
 
 ## Pendiente de Agus
 
-Esto sólo lo puede hacer quien tiene la cuenta de Cloudflare. **Paso a paso en [para-agus.md](para-agus.md)**,
+Lo hace Agus: los eventos de Cloudflare (sólo ella tiene la cuenta) y la revisión del informe. **Paso a paso en
+[para-agus.md](para-agus.md)**,
 con la ventana nueva del 29/11 (21:36:20–21:36:31 UTC) en la que se trabaron 27 pedidos.
 
 - [ ] **Eventos de Cloudflare (9b)** del 29/11 21:36–21:37 UTC y del 27/11 16:08:30–16:09:30 UTC, anotados en este
