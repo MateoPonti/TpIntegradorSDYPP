@@ -89,8 +89,11 @@ rango distinto de nonces, con Proof of Work `md5(base + str(nonce))`. Corre en `
   y rotación antes de cerrar puertos en claro. No se modificó cluster; HTTPS externo no cubre estos enlaces.
   Se entrega esta limitación explícita como alternativa prevista en punto 7 de devolución. · Autor: Agus
 - **Prefijo automático con GPU:** corregido el 29/11 usando duración reciente armado→sellado y descontando
-  costo observado fuera del PoW. Tests bajan de 8 a 7 ceros ante 14 s totales; modo fijo intacto. Pendiente
-  estabilidad y throughput con GPU real. · Autor: Mateo
+  costo observado fuera del PoW. Tests bajan de 8 a 7 ceros ante 14 s totales; modo fijo intacto. Medido el
+  29/11 con la GTX 1050 Ti en producción (10 min, 1 tx/s): el pool queda en 8 ceros y el bloque tarda 4,5 s de
+  mediana y 6,5 s de media de punta a punta (16⁸ ÷ ~640 MH/s ≈ 6,7 s), con ~10 tx pendientes de mediana y sin
+  rearmados; el costo fuera del PoW dio ~0 s. Hay bloques largos (p90 15 s) porque el PoW es exponencial
+  ([resultados](../pilar3/loadtest/resultados/2026-11-29-gpu-auto/)). · Autor: Mateo
 - **Dos colas (GPU y CPU):** se dejó una sola; la decisión de separarlas quedó para después de medir.
 - **Por Cloudflare la ingesta baja a la mitad** (de ~240 a ~124 tx/s con `bench.py`, ver 6.2), y en el bulk de
   100.000 hubo 28 pedidos (0,03 %) que no llegaron al coordinator. En Loki no hay fallas de Traefik ni apagados

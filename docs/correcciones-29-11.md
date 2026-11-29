@@ -10,15 +10,15 @@ creó una rama remota `dev`. El integrante con acceso ejecuta los pasos de GCP, 
 
 | Punto | Estado del trabajo | Evidencia pendiente |
 |---|---|---|
-| 1. Comisiones del génesis | Implementado: `fee=0`, reserva sólo monto; cuentas firmadas conservan comisión | Desplegar y comprobar bloque nuevo |
-| 2. Spam del génesis | Implementado: 60 tx/IP/minuto configurable, Redis atómico, individual y bulk comparten cuota | Comprobar IP real detrás de Cloudflare y 429 |
-| 3. Suplantación de workers | Implementado: next/renew/release firmados, timestamp y nonce de un uso | Actualizar gateway y agentes CPU/GPU juntos y probar fallback HTTP |
+| 1. Comisiones del génesis | Implementado: `fee=0`, reserva sólo monto; cuentas firmadas conservan comisión | **Comprobado en producción el 29/11:** bloques 832 a 834 con tx del génesis, `fees_cents` 0 y premio = subsidio |
+| 2. Spam del génesis | Implementado: 60 tx/IP/minuto configurable, Redis atómico, individual y bulk comparten cuota | **Comprobado en producción el 29/11** por Cloudflare: la 61.ª tx da 429 con `Retry-After: 60` |
+| 3. Suplantación de workers | Implementado: next/renew/release firmados, timestamp y nonce de un uso | **Comprobado el 29/11:** sin firma da 401; agentes CPU (k3d) y GPU actualizados y minando en producción |
 | 4. Tag entrega-final | El equipo lo creó en `a5114e2`; se conservó sin mover | Comprobar que identifica la versión efectivamente entregada al cerrar pendientes |
 | 5. Informe y video en README | Revisión técnica actualizada; decisiones registradas | Revisión cruzada humana, exportación final y URL compartible del video |
 | 6. NetworkPolicies en GKE | Limitación y riesgo explicados en informe | Comprobar enforcement; elegir mantenimiento o conservar limitación explícita |
 | 7. TLS interno | Limitación y plan de migración explicados, alternativa admitida por devolución | No se implementó TLS interno ni se afirma que esté activo |
 | 8. CD | **Hecho el 29/11** (Mateo): WIF, environments y Secrets cargados; Pipelines 2 y 3 en `success` contra `tpi-validacion` (ver "Evidencia del 29/11") | — |
-| 9a. Prefijo GPU | Implementado: presupuesto según tiempo real reciente; tests 14 s → 8 a 7 ceros | Corrida GPU sostenida y métricas |
+| 9a. Prefijo GPU | Implementado: presupuesto según tiempo real reciente; tests 14 s → 8 a 7 ceros | **Medido el 29/11** con la 1050 Ti: 8 ceros, 4,5 s de mediana, sin atraso ([resultados](../pilar3/loadtest/resultados/2026-11-29-gpu-auto/)) |
 | 9b. Cloudflare | Logs de acceso de Traefik activos en producción desde el 29/11 (con `Cf-Ray`, sin IP). Loki del 27/11: ni Traefik ni el coordinator registraron fallas en la corrida | **Agus:** eventos de Cloudflare de esa corrida (ver "Pendiente de Agus") |
 | 9c. 4 vs 8 CPU | Ejecutor y resumen admiten 10 corridas por punto | Ejecutar en hardware, publicar CSV y análisis nuevos |
 | 10. Video | Guía de cambios abajo | Grabar, editar y compartir enlace |
@@ -53,6 +53,8 @@ que estén completas las validaciones y entregables pendientes.
 | `verify_chain.py` | 16 bloques, 0 inválidos, 0 premios sin pagar |
 
 Después se borró el namespace `tpi-validacion` con sus discos.
+
+**Producción.** Con el mismo commit, el [Pipeline 3 contra `tpi`](https://github.com/MateoPonti/TpIntegradorSDYPP/actions/runs/46305982791) terminó en `success` (aprobado en el environment `production`); antes se revisó con `kubectl diff` que sólo cambiaban las 4 imágenes y las 2 claves de la cuota. Los mineros CPU del k3d usan la imagen `miner-cpu:b6b7dc5…` del Pipeline 4 y la GPU el `agent.py` del mismo commit. Comprobado por `https://sdmer.dpdns.org`: la 61.ª tx del génesis en un minuto da 429 y los bloques 832 a 834 (tx del génesis, minados por la 1050 Ti) tienen `fees_cents` 0.
 
 **Traefik (9b).** `helm upgrade` del chart 42.4.0 con `pilar3/k8s/platform/traefik-values.yaml`: lo único
 distinto de lo que corría era el bloque `accessLog`. Cada pedido queda como una línea JSON con hora UTC,
