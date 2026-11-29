@@ -56,3 +56,24 @@ providers:
     enabled: true
   kubernetesCRD:
     enabled: true   # Middlewares e IngressRoutes de Traefik (pilar3/k8s/https/privado.yaml)
+# Devolución 29/11: correlación con Cloudflare por Ray ID, sin tokens, cookies ni query strings.
+# Chart 42.4.0: accessLog está en la raíz de values (no en logs.access).
+accessLog:
+  enabled: true
+  format: json
+  fields:
+    defaultMode: drop
+    names:
+      StartUTC: keep
+      Duration: keep
+      RequestHost: keep
+      RequestMethod: keep
+      DownstreamStatus: keep
+      OriginStatus: keep
+      OriginDuration: keep
+      RouterName: keep
+      ServiceName: keep
+    headers:
+      defaultMode: drop
+      names:
+        Cf-Ray: keep

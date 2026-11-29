@@ -64,3 +64,6 @@ def test_resumen_medianas_rangos_y_speedup():
     assert (points[1]["confirmado_min"], points[1]["confirmado_max"]) == (17, 19)
     with pytest.raises(ValueError):
         module.summarize(rows[:-1])
+    ten_each = [rows[0] | {"cpu_miners": cpu} for cpu in (4, 8) for _ in range(10)]
+    points, speedup = module.summarize(ten_each)
+    assert [p["corridas"] for p in points] == [10, 10] and speedup == 1

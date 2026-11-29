@@ -357,6 +357,7 @@ class Chain:
             "range_size": int(plan.get("range_size", DEFAULT_RANGE_SIZE)),
             "created": now,
             "assembled": now,
+            "hashrate_at_start": float(plan.get("hashrate", 0)),
         }
         if not await self.r.set(keys.MINING_CURRENT, json.dumps(cur), nx=True):
             return await self.current()
@@ -518,9 +519,12 @@ class Chain:
         txs = [json.loads(t) for t in await self.r.lrange(keys.tx_inflight(index), 0, -1)]
         subsidy = block_subsidy(index, BLOCK_REWARD_CENTS, HALVING_BLOCKS)
         fees = sum(int(t.get("fee", 0)) for t in txs if t["sender"] != REWARD_SENDER)
+        sealed_at = time.time()
         block = {"index": index, "previous_hash": cur["previous_hash"], "transactions": txs,
                  "tx_digest": cur["tx_digest"], "prefix": cur["prefix"], "nonce": nonce,
-                 "block_hash": res["hash"], "timestamp": time.time(), "miner": res.get("worker"),
+                 "block_hash": res["hash"], "timestamp": sealed_at, "miner": res.get("worker"),
+                 "duration_seconds": max(0.0, sealed_at - cur.get("assembled", cur["created"])),
+                 "hashrate_at_start": cur.get("hashrate_at_start", 0),
                  "subsidy_cents": subsidy, "fees_cents": fees, "reward_cents": subsidy + fees,
                  "rearmed": cur.get("rearmed", 0)}
         carry_add, carry_sub = await self._carry_move(index, txs)

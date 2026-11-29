@@ -300,11 +300,12 @@ medición interna, y se anota en los resultados que el bulk grande se midió por
 | 10.000 | 10.000 | 0 | 82,8 s | 120,8 tx/s | 259 / 293 / 374 ms |
 | 100.000 | 99.972 | 28 (0,03 %) | 804,5 s | 124,3 tx/s | 252 / 286 / 354 ms |
 
-No pegó ningún límite de Cloudflare: `bench.py` manda **una tx por pedido** (32 en paralelo), así que cada
-body es de unos 80 bytes y cada respuesta tarda ~250 ms. Los 100 MB y los 100 s serían un problema solo con
-`POST /transactions/bulk`, que `bench.py` no usa. Los 28 errores **no** los rechazó el coordinator
-(`tx_rejected_total` no subió en ninguna réplica), así que se cortaron antes de llegar; coinciden con el HPA
-subiendo el coordinator de 2 a 5 réplicas y no se pudo saber más porque `bench.py` no guarda el motivo.
+El tamaño y latencia habituales no indican choque con límites de body o timeout: `bench.py` manda **una tx
+por pedido** (32 en paralelo), de unos 80 bytes y ~250 ms. Eso no descarta reglas WAF u otros fallos.
+Los 28 errores siguen sin clasificar: `tx_rejected_total` no subió, pero esto no prueba que el pedido no
+llegara (también podría perderse la respuesta después de aceptar). Coinciden con escalado del HPA;
+coincidencia no demuestra causa. Falta cruzar eventos Cloudflare y logs Traefik; ver
+[`docs/correcciones-29-11.md`](../docs/correcciones-29-11.md).
 **Cloudflare sí baja la ingesta a la mitad:** el 20/11, por la IP directa, el mismo bulk daba ~240 tx/s con p50
 de ~110 ms (`resultados/2026-11-20-completa/bulks_cpu.csv`); ahora da ~124 tx/s con p50 de ~250 ms. Con 32
 pedidos en paralelo la ingesta es más o menos 32 ÷ latencia, así que los ~140 ms que agrega el ida y vuelta por
@@ -325,6 +326,11 @@ el proxy se notan enteros. No es un límite del sistema: subir `--concurrency` o
   sale 301 antes de llegar ahí. Queda igual, como red de seguridad si algún día se saca el redirect.
 
 ## Endurecimiento de Kubernetes (B2, 27/11/2026)
+
+Actualización del 29/11: pasos pendientes de Cloudflare/GCP, validación aislada del CD y evidencia requerida
+están en [`docs/correcciones-29-11.md`](../docs/correcciones-29-11.md). Pipelines 2 y 3 aceptan destino manual
+`tpi-validacion` (por defecto), con Redis/RabbitMQ/DNS y `CHAIN_ID` propios, sin ingress ni mineros en GCP.
+Los disparos de `main` conservan destino `tpi`. El ejecutor de carga usa `REPEATS=10` y no modifica el kit.
 
 Lo que el profe marcó en B2 era que los manifiestos corrían con los valores por defecto de Kubernetes, que son
 los permisivos: root, sin límite de CPU, con la ServiceAccount `default` y con Redis y RabbitMQ accesibles

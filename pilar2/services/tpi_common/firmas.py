@@ -6,6 +6,7 @@ Desde el 26/11 (A3-g, como EIP-155) todo lo que se firma lleva adelante el id de
 `domain` en los clientes de Python), así ningún tipo de mensaje queda sin él. Una firma de otra red, o una de antes
 del cambio, no verifica."""
 import hashlib
+import json
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -50,3 +51,9 @@ def result_message(task_id: str, found: bool, nonce, shares) -> bytes:
 def worker_message(account: str, worker: str) -> bytes:
     """Lo que firma la cuenta para dar de alta un worker propio."""
     return f"worker:{account}:{worker}".encode()
+
+def task_request_message(worker: str, action: str, task_id: str, detail: str,
+                         timestamp: int, request_id: str) -> bytes:
+    """Firma de next/renew/release: identidad, operación y parámetros, con caducidad y nonce de un uso."""
+    return b"task-request:" + json.dumps(
+        [worker, action, task_id, detail, timestamp, request_id], separators=(",", ":")).encode()

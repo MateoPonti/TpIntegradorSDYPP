@@ -49,7 +49,10 @@ data:
   BLOCK_POLL_SECONDS: "1"
   BLOCK_REWARD_CENTS: "5000"       # subsidio inicial por bloque (50,00), repartido según los nonces completados
   HALVING_BLOCKS: "1000"           # el subsidio baja a la mitad cada 1.000 bloques (modelo de Bitcoin, total < 100.000)
-  TX_FEE_CENTS: "10"               # comisión por tx (0,10): la cobran los mineros del bloque junto con el subsidio
+  TX_FEE_CENTS: "10"               # comisión por tx firmada (0,10); génesis siempre 0
+  GENESIS_TX_PER_IP_MINUTE: "60"  # cuenta cada tx, también dentro de /transactions/bulk
+  # Solo porque el LB admite Cloudflare y coordinator es ClusterIP. En acceso directo usar 0.
+  GENESIS_TRUST_PROXY_HEADERS: "1"
   POOL_PERIOD_SECONDS: "5"        # cada 5 s, para que KEDA levante mineros enseguida
   GATEWAY_HEALTH_URL: http://gateway.tpi.svc.cluster.local/health   # para GET /status
   NOTIFIER_HEALTH_URL: http://notifier.tpi.svc.cluster.local/health

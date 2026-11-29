@@ -17,10 +17,11 @@ MIN_RANGE_SIZE = 10_000
 
 
 def choose_prefix_len(current: int, hashrate: float, target_seconds: float, min_len: int, max_len: int,
-                      raise_margin: float = 0.8) -> int:
+                      raise_margin: float = 0.8, overhead_seconds: float = 0.0) -> int:
     """Sin mineros, el mínimo: el primero que llegue lo resuelve enseguida."""
     if hashrate <= 0:
         return min_len
+    target_seconds = max(0.0, target_seconds - overhead_seconds)
     best = min_len
     for n in range(min_len, max_len + 1):
         if expected_seconds(n, hashrate) <= target_seconds:
@@ -31,6 +32,26 @@ def choose_prefix_len(current: int, hashrate: float, target_seconds: float, min_
     if best > current and expected_seconds(best, hashrate) <= target_seconds * raise_margin:
         return best  # subir solo con margen, para no oscilar en el borde
     return current
+
+
+def block_overhead(samples: list[dict], now: float, window: float, min_samples: int = 3) -> tuple[float, int]:
+    """Costo observado fuera del PoW esperado: armado → sellado menos 16^prefijo/hashrate.
+
+    Promediar varios bloques reduce el efecto de la suerte del nonce. Se excluyen muestras viejas,
+    sin medición y rearmadas (mezclan dificultades y hashrates). Nunca amplía el presupuesto de minado.
+    """
+    residuals = []
+    for block in samples:
+        duration, rate = block.get("duration_seconds", 0), block.get("hashrate_at_start", 0)
+        age = now - block.get("timestamp", 0)
+        prefix = block.get("prefix", "")
+        if (block.get("rearmed", 0) or not 0 <= age <= window or not 1 <= len(prefix) <= 8
+                or not math.isfinite(duration) or not math.isfinite(rate) or duration <= 0 or rate <= 0):
+            continue
+        residuals.append(duration - expected_seconds(len(prefix), rate))
+    if len(residuals) < min_samples:
+        return 0.0, len(residuals)
+    return max(0.0, sum(residuals) / len(residuals)), len(residuals)
 
 
 def range_size(prefix_len: int, fragment_percent: float, min_range: int) -> int:
