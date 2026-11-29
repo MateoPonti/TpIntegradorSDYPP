@@ -79,7 +79,7 @@ Reglas para cualquier IA que use el grupo: [`AGENTS.md`](AGENTS.md).
 
 ## Uso de IA
 
-### Mateo — Claude Code (Opus 5.5), del 06/11 al 27/11/2026
+### Mateo — Claude Code (Opus 5.5), del 06/11 al 29/11/2026
 
 Usé Claude Code (CLI, modelo Claude Opus 5.5) durante todo el TP, con `AGENTS.md` como reglas fijas: cada
 regla dice si sale del enunciado, del kit o del grupo, y la IA no podía decidir las dudas abiertas por su
@@ -99,6 +99,9 @@ Para qué partes:
 - **Documentación:** `docs/decisiones.docx`, `docs/componentes.docx`, `docs/contrato-1.md`, los diagramas
   (`docs/diagrama-completo.excalidraw`) y, en la Task 19, el diagrama Mermaid del Pilar 3 y la fila i del
   contrato.
+- **Devolución del 29/11:** cargar el CD (provider OIDC del repo, environments y Secrets) y correrlo contra un
+  namespace de prueba, desplegar en producción, activar los logs de acceso de Traefik, medir 9a, 9b y 9c, la
+  cuota del génesis en `escalado.sh` (PR #24) y editar el video (carteles, demo CUDA real grabada en la PC).
 
 Cómo validé lo generado:
 
@@ -111,7 +114,24 @@ Cómo validé lo generado:
   que borraban o publicaban algo los aprobé uno por uno.
 
 Lo que corregí o decidí yo: las decisiones de diseño las tomamos en grupo y están en `docs/decisiones.docx`
-con su fecha; la IA proponía opciones. _(Completar: qué cambiaste a mano de lo que propuso.)_
+con su fecha; la IA proponía opciones. Además, sobre lo que generó:
+
+- **Diagramas:** el primero tenía cajas de "La idea" y "Cómo leerlo", colores de más y el CI/CD mezclado con el
+  sistema. Le hice sacar todo eso, dejar sólo los componentes con nombres cortos y colores comunes.
+- **Páginas web:** saqué las aclaraciones que agregaba en el front ("como en Bitcoin" y parecidas); esas
+  comparaciones van en los documentos, no en la página.
+- **Cloudflare:** la IA había empezado un Worker en `workers.dev`. Lo descarté porque no es un dominio propio,
+  que es lo que pidió el profe, y lo hizo Agus con un dominio gratis.
+- **Auditoría del 21/11:** la IA arregló sólo los puntos que consideraba prioritarios; le pedí que arreglara
+  todos.
+- **Comandos:** después de que corriera `nvidia-smi` sin avisar, le exigí que dijera cada comando antes de
+  correrlo, y los de la nube (borrar, publicar, `tofu`, `helm`, cambios de node pools) los aprobé uno por uno.
+- **29/11:** el namespace de prueba del CD no entraba en el nodo `infra`; acepté un nodo temporal sólo después
+  de comprobar que se pagaba con los créditos gratis, y se borró al terminar. No regrabé el video: elegí
+  editarlo. También corregí el alcance de lo que quedaba para Agus (que lo haga todo ella, con su guía).
+- **Conclusiones:** la IA primero escribió que los 28 pedidos del 27/11 "se perdieron antes de Traefik". Le
+  pedí que explicara por qué fallaban siempre casi la misma cantidad; al repetir la medición y contar en la
+  cadena se vio que no se había perdido ninguna tx, y se corrigió en el informe.
 
 ### Federico — Claude Code (Opus 5.5), 26/11/2026
 
@@ -162,10 +182,10 @@ se resolvieron los conflictos manteniendo el dominio nuevo, JSON-RPC, PPLNS/carr
 La combinación pasó 258 tests con Redis real aislado (10 omitidos) y la prueba de las dos páginas en
 Chromium. Esta validación local no sustituye las pruebas del despliegue.
 
-Pendientes: revisión de otro integrante, comprobación de métricas en despliegue y carga real del 03/12
-sobre el sistema congelado. No se modificaron `bench.py`, `matrix.sh` ni `plot.py`.
+Las métricas se comprobaron en producción el 29/11 (series con datos en Prometheus) y la carga se repitió
+ese día sobre el sistema desplegado. No se modificaron `bench.py`, `matrix.sh` ni `plot.py`.
 
 El 29/11 Codex asistió en las correcciones de génesis (comisión cero y cuota por IP), firmas de préstamos,
 prefijo con tiempo real, CD en namespace de validación y herramientas para 10 corridas y diagnóstico HTTP.
-Se validaron con Redis aislado y APIs/cluster simulados. Hardware, cuentas externas, revisión humana y
-evidencia de despliegue pendientes están en `docs/correcciones-29-11.md`; no se presentan como ejecutados.
+Se validaron con Redis aislado y APIs/cluster simulados; el despliegue, el CD y las mediciones en hardware
+los hizo Mateo el mismo día (evidencia en `docs/correcciones-29-11.md`).

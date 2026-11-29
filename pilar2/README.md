@@ -664,9 +664,9 @@ en "admitiendo").
 - ~~Firmas Ed25519~~: hechas el 17/11 (cuentas con clave). RabbitMQ con 3 réplicas y Redis con Sentinel también
   (17/11, ver `pilar3/README.md`).
 - ~~Emisión sin tope~~ → **resuelto el 20/11 con el modelo de Bitcoin** (ver "Premio, halving y comisión" arriba).
-- **Prefijo automático con GPU:** corregido el 29/11 usando tiempos reales (arriba), con tests locales.
-  Falta validación con GPU y carga sostenida; el caso original daba 4,3 s de minado y ~14 s totales. Ver
-  `pilar3/loadtest/resultados/2026-11-20-completa/README.md`.
+- ~~Prefijo automático con GPU~~ → **corregido el 29/11** usando tiempos reales (arriba) y medido ese día con
+  la GTX 1050 Ti en producción: 8 ceros, 4,5 s de mediana de punta a punta y sin atraso (antes, 4,3 s de minado
+  y ~14 s totales). Ver `pilar3/loadtest/resultados/2026-11-29-gpu-auto/README.md`.
 - **Limitación conocida:** perder el `.key` es perder la cuenta. No hay recuperación ni cambio de clave (decidido
   el 20/11: como en Bitcoin).
 - **Limitación conocida (acotada el 26/11):** la calibración confía en los `hashes` y `engine_seconds` que informa el minero. Desde B1.2 el hashrate que usan el pool y Vardiff sale de las **shares verificadas**, así que esto solo pesa hasta que el worker entrega sus primeras shares. Uno

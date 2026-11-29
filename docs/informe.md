@@ -2,9 +2,8 @@
 
 Mateo Ponti · Federico Kasparian · María Agustina Ortiz · Justino Bernal. Entrega: viernes 04/12/2026.
 
-> **Revisión técnica del 29/11**, con correcciones y tests asistidos por Codex. Sigue pendiente revisión cruzada
-> entre integrantes y evidencia de despliegue detallada en `docs/correcciones-29-11.md`. Esta revisión no
-> sustituye conformidad de autores ni entrega final.
+> Versión final, con las correcciones de la devolución del 29/11 desplegadas y medidas en producción. El
+> detalle de cada punto y su evidencia está en [`docs/correcciones-29-11.md`](correcciones-29-11.md).
 
 El sistema es un pool de minería colaborativo: todos los mineros trabajan sobre el mismo bloque, cada uno en un
 rango distinto de nonces, con Proof of Work `md5(base + str(nonce))`. Corre en `https://sdmer.dpdns.org`.
@@ -43,7 +42,8 @@ rango distinto de nonces, con Proof of Work `md5(base + str(nonce))`. Corre en `
   un desafío; los resultados van firmados (Task 14).
 - Canarios que no se distinguen de una tarea real, préstamos con dueño (409 si no) y límite de altas (Task 10).
 - Desde el 29/11 solicitud, renovación y devolución de préstamos también llevan firma, timestamp y nonce de
-  un uso. Tests de suplantación y replay pasan; falta desplegar gateway y agentes juntos.
+  un uso. Tests de suplantación y replay pasan. Desplegado el 29/11 junto con los agentes CPU (k3d) y GPU: un
+  pedido a nombre de otro minero sin firma da 401, y los mineros firmados siguen minando por WebSocket y por HTTP.
 - Hashrate medido con shares verificadas y Vardiff por worker (Task 11).
 - Premio PPLNS con N = 2 y `reward:carry` cuando un bloque no tiene shares (Task 12): el 27/11 el bloque 610
   no tenía a quién pagarle y el premio pasó al siguiente sin perderse.

@@ -10,8 +10,9 @@
 - `GET /scaling` lo sirve el **gateway** leyendo `pool:scaling` (duda 11, opción A, como trae el starter).
 - Los mineros GPU no tienen manifiesto: corren en la PC (`pilar2/services/miners/gpu/run.ps1`) o en Colab.
 - Prometheus + Grafana: los que instaló el TP3 en `monitoring` (quedaron en el cluster), con el dashboard "TPI Blockchain" (ver abajo).
-- Pendiente: adaptar `bench.py` a `POST /transactions/bulk` en una copia
-  propia (el `bench.py`, `matrix.sh` y `plot.py` de la cátedra no se modifican).
+- `bench.py` se usa tal cual, una tx por pedido (el `bench.py`, `matrix.sh` y `plot.py` de la cátedra no se
+  modifican). No se hizo una copia que use `POST /transactions/bulk`: con 32 en paralelo, 100.000 tx entran
+  en ~14 minutos por Cloudflare.
 
 En los comandos de abajo, todo lo que dice `infra/terraform`, `k8s/` o `k3s-local/` está dentro de `pilar3/`.
 
@@ -172,9 +173,10 @@ Se reinicia al republicar; tareas anteriores sin timestamp no generan muestras. 
 duración negativa tampoco genera muestra. `block_validation_seconds` incluye PoW, shares y sellado Redis,
 antes de publicar el outbox. Ambos hosts deben sincronizar hora para medir espera de cola.
 
-Verificación local: pruebas de muestras Prometheus y sellado real con Redis. **Pendiente de despliegue:**
-comprobar series en Prometheus y adjuntar captura de los cuatro paneles con datos reales; no hay captura
-de producción todavía. No requiere cambios en `monitoring` ni en los node pools.
+Verificación local: pruebas de muestras Prometheus y sellado real con Redis. **Comprobado en producción el
+29/11** (Prometheus de `monitoring`, últimas 3 horas): `task_queue_to_lease_seconds` 2.550 muestras (2.172 de
+CPU y 379 de GPU), `block_validation_seconds` 288 (p50 31 ms), `block_seconds` 253 y `results_total` 1.453.
+No requirió cambios en `monitoring` ni en los node pools.
 
 **Prometheus persistente:** `k8s/observability/prometheus-persistencia.yaml` le agrega al Prometheus de `monitoring`
 un disco de 10 GB (`pd-standard`) y 30 días de retención, con `helm upgrade --reuse-values` (el comando está
