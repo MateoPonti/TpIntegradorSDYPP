@@ -71,14 +71,13 @@ rango distinto de nonces, con Proof of Work `md5(base + str(nonce))`. Corre en `
 
 ## 2. Qué no funciona o quedó a medias (con el motivo)
 
-- **El CD de GKE no despliega solo.** Los pipelines están preparados, pero
-  faltan `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA` y los Secrets de despliegue, así que los jobs se saltean.
-  El 29/11 se cargaron proyecto, región, cluster y zona, y las correcciones se integraron en `main` con CI aprobado.
-  Pipeline 4 compiló y publicó la imagen CPU del commit integrado con descarga anónima verificada; no se desplegó
-  en k3s. Los pasos y evidencias están en [correcciones del 29/11](correcciones-29-11.md).
-  El cluster se armó y se actualiza a mano desde la terminal. Motivo: el cluster venía del TP3, con datos de la
-  cadena adentro, y probar el pipeline contra él a pocos días de la entrega era más riesgo que beneficio.
-  · Autor: Agus
+- **El CD de GKE no desplegaba solo (resuelto el 29/11).** Faltaban `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA` y
+  los Secrets, así que los jobs se salteaban. El 29/11 se cargaron con un provider OIDC propio del repo y dos
+  environments; `production` pide aprobación, así que un push no despliega en `tpi` sin que alguien lo apruebe.
+  Los Pipelines 2 y 3 corrieron en `success` contra el namespace de prueba `tpi-validacion`, que se borró después.
+  Ahí se probaron también la cuota y la comisión del génesis, los mineros firmados y las caídas (8/8). Para que
+  entrara la copia hubo que sumar un nodo temporal a `infra`, que ya está al 70 %. Evidencia en
+  [correcciones del 29/11](correcciones-29-11.md). · Autor: Agus (pipelines) y Mateo (configuración y corrida)
 - **NetworkPolicies sin enforcement en el cluster**, según devolución. `ClusterIP` no impide acceso desde
   otros pods; contraseñas no reemplazan aislamiento. GKE necesita Dataplane V2 o Network Policy habilitado.
   Activarlo exige revisar configuración y planificar mantenimiento del cluster compartido. No se ejecutó
@@ -94,7 +93,10 @@ rango distinto de nonces, con Proof of Work `md5(base + str(nonce))`. Corre en `
   estabilidad y throughput con GPU real. · Autor: Mateo
 - **Dos colas (GPU y CPU):** se dejó una sola; la decisión de separarlas quedó para después de medir.
 - **Por Cloudflare la ingesta baja a la mitad** (de ~240 a ~124 tx/s con `bench.py`, ver 6.2), y en el bulk de
-  100.000 hubo 28 pedidos (0,03 %) que no llegaron al coordinator y no se pudo saber por qué. · Autor: Mateo
+  100.000 hubo 28 pedidos (0,03 %) que no llegaron al coordinator. En Loki no hay fallas de Traefik ni apagados
+  del coordinator en esa corrida, así que se perdieron antes de Traefik (cliente↔Cloudflare o
+  Cloudflare↔balanceador). Falta cruzarlo con los eventos de Cloudflare; desde el 29/11 Traefik guarda el
+  `Cf-Ray` de cada pedido. · Autor: Mateo
 
 ---
 

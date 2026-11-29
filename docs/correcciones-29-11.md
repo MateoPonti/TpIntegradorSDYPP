@@ -17,15 +17,73 @@ creó una rama remota `dev`. El integrante con acceso ejecuta los pasos de GCP, 
 | 5. Informe y video en README | Revisión técnica actualizada; decisiones registradas | Revisión cruzada humana, exportación final y URL compartible del video |
 | 6. NetworkPolicies en GKE | Limitación y riesgo explicados en informe | Comprobar enforcement; elegir mantenimiento o conservar limitación explícita |
 | 7. TLS interno | Limitación y plan de migración explicados, alternativa admitida por devolución | No se implementó TLS interno ni se afirma que esté activo |
-| 8. CD | Pipelines 2/3 y variables públicas configurados; errores claros si falta configuración | Administrador configura WIF/Secrets/environments y ejecuta ambos pipelines en GCP |
+| 8. CD | **Hecho el 29/11** (Mateo): WIF, environments y Secrets cargados; Pipelines 2 y 3 en `success` contra `tpi-validacion` (ver "Evidencia del 29/11") | — |
 | 9a. Prefijo GPU | Implementado: presupuesto según tiempo real reciente; tests 14 s → 8 a 7 ceros | Corrida GPU sostenida y métricas |
-| 9b. Cloudflare | Logs Traefik con Ray ID y wrapper de diagnóstico preparados | Acceso del integrante a Cloudflare y logs GCP |
+| 9b. Cloudflare | Logs de acceso de Traefik activos en producción desde el 29/11 (con `Cf-Ray`, sin IP). Loki del 27/11: ni Traefik ni el coordinator registraron fallas en la corrida | **Agus:** eventos de Cloudflare de esa corrida (ver "Pendiente de Agus") |
 | 9c. 4 vs 8 CPU | Ejecutor y resumen admiten 10 corridas por punto | Ejecutar en hardware, publicar CSV y análisis nuevos |
 | 10. Video | Guía de cambios abajo | Grabar, editar y compartir enlace |
 
 Los tests locales usan Redis aislado (base 15). Los tests que necesitan despliegue no prueban por sí solos
 producción. El kit `bench.py`, `matrix.sh` y `plot.py` permanece intacto. El tag existente no acredita por sí solo
 que estén completas las validaciones y entregables pendientes.
+
+## Evidencia del 29/11 (Mateo)
+
+**CD (punto 8).** Configuración en GitHub y GCP, sin claves JSON:
+
+- Provider OIDC nuevo `github-tpi` en el pool `github`, que sólo acepta `MateoPonti/TpIntegradorSDYPP`, con
+  `roles/iam.workloadIdentityUser` sobre `tp3-github-ci`. El provider del TP3 (`github-oidc`) no se tocó.
+- Variables `GCP_WIF_PROVIDER` y `GCP_DEPLOYER_SA`.
+- Environment `validation` con Secrets nuevos y `production` con los mismos valores que ya usa `tpi` (el
+  `erlang-cookie` y la URL de RabbitMQ que arma el Pipeline 2 coinciden con los vigentes) y **aprobación
+  obligatoria de Mateo**: un push a `main` no despliega en `tpi` sin que alguien lo apruebe.
+- El nodo `infra` (uno solo, e2-standard-2, 70 % de CPU) no tenía lugar para otro RabbitMQ ×3 y Redis ×3: se
+  agregó un nodo temporal al pool `infra`, se hizo la prueba y se borró ese nodo (el pool volvió a 1).
+
+| Qué | Resultado |
+|---|---|
+| [Pipeline 2](https://github.com/MateoPonti/TpIntegradorSDYPP/actions/runs/46304014911) en `tpi-validacion` | `success` en 1 min 19 s: RabbitMQ ×3 y Redis ×3 con Sentinel, 6 PVC |
+| [Pipeline 3](https://github.com/MateoPonti/TpIntegradorSDYPP/actions/runs/46304194920) en `tpi-validacion` | `success` con `a52ed11`: 4 imágenes por SHA, 4 servicios ×2, `/status` todo `ok`, `chain_id` 20261204 |
+| Cuota del génesis (por port-forward) | 60 tx con 202 y la 61.ª con 429 `genesis_rate_limit` |
+| Comisión del génesis | 60 tx de 0,01 reservaron 0,60 en total: comisión 0 |
+| Agente CPU de la PC con WebSocket | `mining.authorize` firmado, tareas empujadas, bloques sellados |
+| Agente CPU con `--no-websocket` | `next`/`renew`/`release` firmados por HTTP, bloque sellado, ningún 401 |
+| `GET /tasks/next` a nombre de otro minero, con el token compartido y sin firma | 401 `pedido sin firma vigente del worker` |
+| `test_sistema.py` (`TPI_NAMESPACE=tpi-validacion`) | 8/8: doble gasto ×2 y caída de coordinator, pool, gateway, RabbitMQ, Redis y Redis principal. En la corrida seguida fallaron 3 por la prueba, no por el sistema: el port-forward se corta al matar el coordinator, y el test del Redis principal entró a `redis-0` mientras se recreaba por el test anterior. Solos, pasan los 3 |
+| `verify_chain.py` | 16 bloques, 0 inválidos, 0 premios sin pagar |
+
+Después se borró el namespace `tpi-validacion` con sus discos.
+
+**Traefik (9b).** `helm upgrade` del chart 42.4.0 con `pilar3/k8s/platform/traefik-values.yaml`: lo único
+distinto de lo que corría era el bloque `accessLog`. Cada pedido queda como una línea JSON con hora UTC,
+host, método, status, duración, router, servicio y `request_Cf-Ray`. No guarda IP, query ni cookies. Durante el
+cambio de pod Cloudflare devolvió un 522 a un pedido; los siguientes dieron 200.
+
+**Logs del 27/11 (9b), de Loki.** Ventana 15:50–16:20 UTC, que contiene la corrida de 100.000 (16:00–16:13 UTC):
+
+- Traefik: ninguna línea. Sin access logs, Traefik sólo escribe errores, y no hubo ninguno.
+- Coordinator: tres réplicas nuevas del HPA a las 15:59:01 y ningún apagado hasta las 16:19:03. Se descarta
+  que los 28 pedidos se hayan perdido por réplicas que se apagaban.
+- Sellado parejo, ~10 bloques por minuto, salvo 4 y 7 a las 16:08 y 16:09.
+
+Conclusión: los 28 pedidos no fallaron ni en Traefik ni en el coordinator; se perdieron antes, entre `bench.py`
+y Cloudflare o entre Cloudflare y el balanceador. Para separar esos dos casos hacen falta los eventos de
+Cloudflare (pendiente de Agus) o una corrida nueva con los access logs ya activos.
+
+## Pendiente de Agus
+
+Esto sólo lo puede hacer quien tiene la cuenta de Cloudflare. El paso a paso del primer punto está en la
+sección siguiente.
+
+- [ ] **Eventos de Cloudflare del 27/11 (9b):** zona `sdmer.dpdns.org`, *Security → Events* (y *Analytics* si
+  está), **16:00–16:13 UTC** (13:00–13:13 en Argentina) con cinco minutos de margen a cada lado; host
+  `sdmer.dpdns.org`, `POST /transactions`. Anotar por evento: hora, Ray ID, acción, producto/regla y status.
+  Si no hay nada, anotarlo como "sin evidencia". Pasar los Ray ID para cruzarlos con los logs de Traefik.
+- [ ] **Rotar el token de la API de Cloudflare** que se usó el 27/11 para el certificado: pasó por WhatsApp y
+  por el chat. Crear uno nuevo (Zone → DNS → Edit, sólo la zona `sdmer.dpdns.org`) y pasárselo a Mateo para
+  actualizar el Secret `cloudflare-api-token` de `cert-manager`. Después borrar el viejo.
+- [ ] **Revisar su sección del informe** (1.5 y lo que firma en la sección 2) y la de otro integrante, como
+  pide el punto 5.
 
 ## Para el integrante con Cloudflare
 
