@@ -71,8 +71,11 @@ rango distinto de nonces, con Proof of Work `md5(base + str(nonce))`. Corre en `
 
 ## 2. Qué no funciona o quedó a medias (con el motivo)
 
-- **El CD no despliega solo.** Los pipelines 1 a 4 están y hacen lo mismo que el despliegue a mano, pero el
-  repo no tiene las variables de GCP (`GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`, …), así que los jobs se saltean.
+- **El CD de GKE no despliega solo.** Los pipelines están preparados, pero
+  faltan `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA` y los Secrets de despliegue, así que los jobs se saltean.
+  El 29/11 se cargaron proyecto, región, cluster y zona, y las correcciones se integraron en `main` con CI aprobado.
+  Pipeline 4 compiló y publicó la imagen CPU del commit integrado con descarga anónima verificada; no se desplegó
+  en k3s. Los pasos y evidencias están en [correcciones del 29/11](correcciones-29-11.md).
   El cluster se armó y se actualiza a mano desde la terminal. Motivo: el cluster venía del TP3, con datos de la
   cadena adentro, y probar el pipeline contra él a pocos días de la entrega era más riesgo que beneficio.
   · Autor: Agus

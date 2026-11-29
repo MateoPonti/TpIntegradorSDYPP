@@ -568,10 +568,11 @@ Después:
    `tofu init`. El estado **no se commitea** (tiene las IP, las service accounts y los ids del Workload
    Identity; está en `.gitignore`).
 2. En GitHub, *Settings > Secrets and variables > Actions*, carguen:
-   - **Variables**: `GCP_PROJECT_ID`, `GCP_REGION`, `GKE_CLUSTER` (`tpi-gke`), `GKE_ZONE`,
+   - **Variables**: `GCP_PROJECT_ID`, `GCP_REGION`, `GKE_CLUSTER` (`tp3` para el cluster heredado; `tpi-gke`
+     sólo si se creó uno nuevo con este starter), `GKE_ZONE`,
      `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`, `GCP_INFRA_SA` (salen de `tofu output`) y,
-     cuando el gateway tenga IP, `GATEWAY_URL` (`http://<ip>`).
-   - **Secrets**: `RABBITMQ_USER`, `RABBITMQ_PASSWORD`, `REDIS_PASSWORD`, `MINER_TOKEN`
+     `GATEWAY_URL` (`https://gateway.sdmer.dpdns.org` para el despliegue actual).
+   - **Secrets**: `RABBITMQ_USER`, `RABBITMQ_PASSWORD`, `REDIS_PASSWORD`, `MINER_TOKEN`, `SCALING_TOKEN`
      (el token que presentan los mineros al gateway; generen uno largo y aleatorio).
 3. Creen el environment `production` con *required reviewers*: ningún `apply` corre sin que alguien del grupo lo apruebe.
 
@@ -584,7 +585,7 @@ No hay ni una clave JSON de service account en todo el flujo. Si en algún momen
 | CI | `ci.yml` | gitleaks sobre todo el historial + tests. Si encuentra un secreto, falla. |
 | 1 | `1-infra.yml` | `tofu plan` en PR, `tofu apply` en main con aprobación |
 | 2 | `2-base-services.yml` | Secrets de Kubernetes (incluido el token del gateway), RabbitMQ y Redis |
-| 3 | `3-apps.yml` | build + push de coordinator, pool y gateway con tag = SHA del commit, `kubectl apply -k` y `rollout status` |
+| 3 | `3-apps.yml` | build + push de coordinator, pool, gateway y notifier con tag = SHA; namespace elegido, `rollout status` y `/status` saludable |
 | 4 | `4-miners.yml` | build + push de `miner-cpu` a ghcr.io; opcional: despliegue en el k3s con un runner self-hosted |
 
 ### El cluster en vivo se armó a mano (B3, 27/11/2026)
