@@ -101,7 +101,7 @@ def test_escalado_restaura_contextos_y_estado(tmp_path, fail):
     out = tmp_path / "resultados"
     env = os.environ | {"PATH": str(tmp_path) + os.pathsep + os.environ["PATH"], "FAKE_CLUSTER": str(state_file),
                         "K3S_CONTEXT": "test-k3s", "GKE_CONTEXT": "test-gke", "PYTHON_BIN": sys.executable,
-                        "BASE_URL": f"http://127.0.0.1:{server.server_port}", "OUT": str(out), "BULK": "2",
+                        "BASE_URL": f"http://127.0.0.1:{server.server_port}", "OUT": str(out), "BULK": "2", "REPEATS": "4",
                         "MPLCONFIGDIR": str(tmp_path / "matplotlib")}
     if fail:
         env["FAIL_SCALE"] = "1"
@@ -121,5 +121,5 @@ def test_escalado_restaura_contextos_y_estado(tmp_path, fail):
         for cpu in (4, 8):
             with (out / f"cpu-{cpu}/confirmados.csv").open() as handle:
                 rows = list(csv.DictReader(handle))
-            assert len(rows) == 3 and all(row["tx_confirmadas"] == "2" for row in rows)
+            assert len(rows) == 4 and all(row["tx_confirmadas"] == "2" for row in rows)
         assert (out / "escalado.png").is_file()

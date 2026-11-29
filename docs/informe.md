@@ -2,9 +2,9 @@
 
 Mateo Ponti · Federico Kasparian · María Agustina Ortiz · Justino Bernal. Entrega: viernes 04/12/2026.
 
-> **Borrador del 27/11**, armado con Claude Code a partir del repo, los README y las mediciones. Cada sección
-> dice quién es su autor (quien hizo esa parte): esa persona la lee y corrige lo que no sea así. Después cada
-> uno lee una sección que no escribió (revisión cruzada, Task 19 paso 2).
+> **Revisión técnica del 29/11**, con correcciones y tests asistidos por Codex. Sigue pendiente revisión cruzada
+> entre integrantes y evidencia de despliegue detallada en `docs/correcciones-29-11.md`. Esta revisión no
+> sustituye conformidad de autores ni entrega final.
 
 El sistema es un pool de minería colaborativo: todos los mineros trabajan sobre el mismo bloque, cada uno en un
 rango distinto de nonces, con Proof of Work `md5(base + str(nonce))`. Corre en `https://sdmer.dpdns.org`.
@@ -26,6 +26,8 @@ rango distinto de nonces, con Proof of Work `md5(base + str(nonce))`. Corre en `
 - Cuentas con clave Ed25519; toda tx de una cuenta registrada va firmada con `seq` (anti-replay) y con
   `CHAIN_ID = 2026` (Task 2). Las 97 cuentas del génesis solo transfieren entre ellas (Task 1, A1): `user-3` →
   cuenta propia da 400, verificado en producción el 27/11.
+- Corrección del 29/11, probada localmente: génesis con comisión cero y cuota de 60 tx/IP/minuto configurable,
+  compartida entre réplicas, endpoint individual y bulk. Cuentas firmadas conservan comisión.
 - Montos no finitos (`Infinity`, `NaN`) dan 400 y un error en una tx del bulk no corta las demás (Task 4, C3):
   verificado en producción el 27/11.
 - Reserva de saldo atómica en Lua (disponible = saldo − pendiente), ventanas de reloj de 10 s, bloques de hasta
@@ -40,6 +42,8 @@ rango distinto de nonces, con Proof of Work `md5(base + str(nonce))`. Corre en `
 - El gateway empuja las tareas por WebSocket (`mining.notify`) después de un `mining.authorize` firmado sobre
   un desafío; los resultados van firmados (Task 14).
 - Canarios que no se distinguen de una tarea real, préstamos con dueño (409 si no) y límite de altas (Task 10).
+- Desde el 29/11 solicitud, renovación y devolución de préstamos también llevan firma, timestamp y nonce de
+  un uso. Tests de suplantación y replay pasan; falta desplegar gateway y agentes juntos.
 - Hashrate medido con shares verificadas y Vardiff por worker (Task 11).
 - Premio PPLNS con N = 2 y `reward:carry` cuando un bloque no tiene shares (Task 12): el 27/11 el bloque 610
   no tenía a quién pagarle y el premio pasó al siguiente sin perderse.
@@ -72,12 +76,19 @@ rango distinto de nonces, con Proof of Work `md5(base + str(nonce))`. Corre en `
   El cluster se armó y se actualiza a mano desde la terminal. Motivo: el cluster venía del TP3, con datos de la
   cadena adentro, y probar el pipeline contra él a pocos días de la entrega era más riesgo que beneficio.
   · Autor: Agus
-- **Las NetworkPolicies están aplicadas pero el cluster no las hace cumplir** (sin Dataplane V2). Lo que protege
-  a Redis y RabbitMQ es que son `ClusterIP` y tienen contraseña. · Autor: Agus
-- **Sin TLS dentro del cluster** para AMQP y Redis (B2.5). El tráfico no sale de la VPC. · Autor: Agus
-- **Prefijo automático con GPU:** elige 8 ceros porque el minado promedio es 4,3 s, pero de punta a punta un
-  bloque tarda ~14 s y con tx llegando todo el tiempo el sistema se atrasa. Quedó sin decidir si elegir el
-  prefijo con el tiempo real de los últimos bloques o con más margen. · Autor: Mateo
+- **NetworkPolicies sin enforcement en el cluster**, según devolución. `ClusterIP` no impide acceso desde
+  otros pods; contraseñas no reemplazan aislamiento. GKE necesita Dataplane V2 o Network Policy habilitado.
+  Activarlo exige revisar configuración y planificar mantenimiento del cluster compartido. No se ejecutó
+  una migración; prueba en k3s no demuestra protección en GKE.
+  [Referencia GKE](https://docs.cloud.google.com/kubernetes-engine/docs/how-to/network-policy). · Autor: Agus
+- **Sin TLS interno** en AMQP, Redis y Sentinel. VPC reduce exposición a Internet pero no cifra tráfico ni
+  credenciales: un compromiso con acceso a red interna puede exponerlos. Solución requiere certificados con
+  SAN de servicios/pods, CA confiable en clientes, replicación y Sentinel configurados, pruebas de failover
+  y rotación antes de cerrar puertos en claro. No se modificó cluster; HTTPS externo no cubre estos enlaces.
+  Se entrega esta limitación explícita como alternativa prevista en punto 7 de devolución. · Autor: Agus
+- **Prefijo automático con GPU:** corregido el 29/11 usando duración reciente armado→sellado y descontando
+  costo observado fuera del PoW. Tests bajan de 8 a 7 ceros ante 14 s totales; modo fijo intacto. Pendiente
+  estabilidad y throughput con GPU real. · Autor: Mateo
 - **Dos colas (GPU y CPU):** se dejó una sola; la decisión de separarlas quedó para después de medir.
 - **Por Cloudflare la ingesta baja a la mitad** (de ~240 a ~124 tx/s con `bench.py`, ver 6.2), y en el bulk de
   100.000 hubo 28 pedidos (0,03 %) que no llegaron al coordinator y no se pudo saber por qué. · Autor: Mateo
@@ -88,7 +99,7 @@ rango distinto de nonces, con Proof of Work `md5(base + str(nonce))`. Corre en `
 
 | Decisión | Alternativa descartada | Por qué | Autor |
 |---|---|---|---|
-| Génesis solo transfiere dentro del génesis | Borrar el génesis o pedirle firma | Es la única que no rompe `bench.py` (que no se puede tocar) y deja esa plata en un circuito cerrado de prueba | Federico |
+| Génesis sólo transfiere dentro del génesis, sin comisión y con cuota por IP | Borrar génesis o exigir firma; quemar comisión | Conserva formato de `bench.py`, corta salida por comisiones y limita spam. Carga masiva requiere cuota controlada en entorno aislado | Federico; política del 29/11 confirmada por el grupo |
 | PPLNS con N = 2 | PROP (lo que había hasta el 26/11) y PPS | Con PROP convenía entrar recién cuando el bloque estaba por salir (*pool hopping*); PPS deja todo el riesgo en el pool | Agus |
 | Vardiff con hashrate medido por shares | Confiar en lo que declara el minero | Un minero puede mentir; las shares las verifica el coordinator con MD5 | Federico |
 | Cloudflare con dominio gratis | Comprar un dominio; seguir con sslip.io | sslip.io es la IP con otro nombre; el dominio gratis alcanza para TLS y proxy | Agus |
@@ -153,7 +164,8 @@ Por `https://sdmer.dpdns.org`, el 27/11, con `bench.py` (una tx por pedido, 32 e
 | 10.000 | 10.000 | 0 | 121 tx/s | 259 ms |
 | 100.000 | 99.972 | 28 | 124 tx/s | 252 ms |
 
-No pegó ningún límite de Cloudflare (100 s, 100 MB) porque cada pedido es chico. La ingesta es la mitad que por
+Los pedidos chicos y la latencia habitual no indican límites de 100 s/100 MB, pero no descartan WAF ni otros
+fallos en esos 28 pedidos; falta correlación de eventos y logs. La ingesta medida es la mitad que por
 la IP directa el 20/11 (~240 tx/s, p50 ~110 ms): con 32 pedidos en paralelo, la ingesta es más o menos
 32 ÷ latencia, y el proxy agrega ~140 ms. `throughput_tx_per_s` de `bench.py` mide **ingesta** (los 202), no
 confirmación.
@@ -171,6 +183,10 @@ La mediana da 3×, pero no es un speedup real: los 8 pods comparten los 6 núcle
 3 corridas la suerte pesa más que el hashrate; el mínimo de 8 pods (6,7) cae dentro del rango de 4. Lo que sí se
 puede afirmar es que 8 confirman más rápido en mediana y que la ingesta (119 tx/s) no depende de los mineros, la
 limita Cloudflare. Para cuantificar el speedup harían falta muchas más corridas.
+
+El ejecutor se actualizó el 29/11 a 10 corridas por punto (`REPEATS=10` por defecto), con resumen que acepta
+cantidades iguales de al menos 3. Es preparación, no nueva evidencia: tabla anterior conserva tres muestras
+reales hasta completar la nueva medición.
 
 ---
 

@@ -1,4 +1,4 @@
-"""Compara ingesta y confirmación de las tres corridas con 4 y 8 mineros."""
+"""Compara ingesta y confirmación con igual cantidad de corridas para 4 y 8 mineros."""
 import argparse
 import csv
 from pathlib import Path
@@ -12,16 +12,17 @@ def summarize(rows):
         raise ValueError("todas las corridas deben usar igual carga, prefijo y fragmentación")
     for cpu in (4, 8):
         group = [row for row in rows if int(row["cpu_miners"]) == cpu]
-        if len(group) != 3 or any(int(row["tx_confirmadas"]) != int(row["bulk"]) for row in group):
-            raise ValueError(f"se necesitan 3 corridas completas con {cpu} mineros")
-        point = {"cpu_miners": cpu}
+        if len(group) < 3 or any(int(row["tx_confirmadas"]) != int(row["bulk"]) for row in group):
+            raise ValueError(f"se necesitan al menos 3 corridas completas con {cpu} mineros")
+        point = {"cpu_miners": cpu, "corridas": len(group)}
         for name in ("ingesta", "confirmado"):
             values = [float(row[f"throughput_{name}_tx_s"]) for row in group]
             point.update({f"{name}_mediana": statistics.median(values),
                           f"{name}_min": min(values), f"{name}_max": max(values)})
         points.append(point)
-    if len(rows) != 6 or points[0]["confirmado_mediana"] <= 0:
-        raise ValueError("corridas extra o throughput de referencia nulo")
+    if (points[0]["corridas"] != points[1]["corridas"] or len(rows) != sum(p["corridas"] for p in points)
+            or points[0]["confirmado_mediana"] <= 0):
+        raise ValueError("cantidad desigual de corridas, puntos extra o throughput de referencia nulo")
     return points, points[1]["confirmado_mediana"] / points[0]["confirmado_mediana"]
 
 
@@ -55,7 +56,7 @@ def main(argv=None):
     (args.directory / "README.md").write_text(
         "# Comparación de 4 y 8 mineros CPU\n\n"
         f"Carga: {rows[0]['bulk']} tx; prefijo fijo `{rows[0]['difficulty']}`; "
-        f"fragmentación {rows[0]['fragment_percent']} %. Tres corridas por punto.\n\n"
+        f"fragmentación {rows[0]['fragment_percent']} %. {points[0]['corridas']} corridas por punto.\n\n"
         f"Speedup confirmado (8/4): **{speedup:.3f}×** frente al ideal de 2×; "
         f"eficiencia: **{100 * speedup / 2:.1f} %**.\n\n"
         "![Ingesta y confirmación](escalado.png)\n\n"

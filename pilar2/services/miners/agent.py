@@ -134,6 +134,16 @@ def sign_result(seed: bytes, chain_id: int, res: dict) -> str:
     return ed25519_sign(seed, f"sdmer:{chain_id}:{text}".encode()).hex()
 
 
+def sign_task_request(seed: bytes, chain_id: int, worker: str, action: str, task_id: str = "",
+                       detail: str = "", timestamp: int | None = None, request_id: str | None = None) -> dict:
+    """Mismo mensaje canónico que firmas.task_request_message; un nonce nuevo por intento HTTP."""
+    stamp = int(time.time()) if timestamp is None else timestamp
+    rid = os.urandom(16).hex() if request_id is None else request_id
+    message = "task-request:" + json.dumps([worker, action, task_id, detail, stamp, rid], separators=(",", ":"))
+    return {"timestamp": stamp, "request_id": rid,
+            "signature": ed25519_sign(seed, f"sdmer:{chain_id}:{message}".encode()).hex()}
+
+
 def load_key(miner_id: str) -> bytes:
     """Semilla Ed25519 del worker (32 bytes, hex en un archivo). MINER_KEY_FILE o ~/.sdmer/<miner_id>.key (si el home
     no se puede escribir, como en el pod, /tmp). Si no existe, se crea. Perderla obliga a dar de alta otro worker:
@@ -309,11 +319,20 @@ class Miner:
         self.stopping = True
         self.wake.set()  # si estaba esperando trabajo, que no agote el timeout
 
+    def task_request(self, action: str, task_id: str = "", detail: str = "") -> tuple[int, dict]:
+        params = {"miner_id": self.id}
+        if action == "next":
+            params["kind"] = detail
+        elif action == "release" and detail:
+            params["reason"] = detail
+        params.update(sign_task_request(self.key, self.chain_id, self.id, action, task_id, detail))
+        path = "/tasks/next" if action == "next" else f"/tasks/{urllib.parse.quote(task_id, safe='')}/{action}"
+        return self.gw.call("GET" if action == "next" else "POST", path + "?" + urllib.parse.urlencode(params))
+
     def release(self, task_id: str, reason: str = "") -> bool:
         """Devuelve una tarea prestada. `reason=shutdown` no cuenta como falla en el gateway."""
-        query = f"?miner_id={self.id}" + (f"&reason={reason}" if reason else "")
         try:
-            status, _ = self.gw.call("POST", f"/tasks/{task_id}/release{query}")
+            status, _ = self.task_request("release", task_id, reason)
         except OSError as exc:
             log.warning("no pude devolver la tarea %s: %s (vence el préstamo)", task_id[:8], exc)
             return False
@@ -400,7 +419,7 @@ class Miner:
                 out = self.run_engine(task["base"], task["prefix"], lo, end, share if len(shares) < MAX_SHARES else "",
                                       MAX_SHARES - len(shares))
             except Abandoned:
-                self.gw.call("POST", f"/tasks/{task['task_id']}/renew?miner_id={self.id}")  # 410: el gateway borra el préstamo
+                self.task_request("renew", task["task_id"])  # 410: el gateway borra el préstamo
                 with self.lock:
                     self.task_id = None
                 return "abandoned"
@@ -421,8 +440,8 @@ class Miner:
                 self.release(task["task_id"], "shutdown")
                 return "shutdown"
             if lo <= hi:
-                status, _ = self.gw.call("POST", f"/tasks/{task['task_id']}/renew?miner_id={self.id}")
-                if status == 410:
+                status, _ = self.task_request("renew", task["task_id"])
+                if status in (401, 409, 410):
                     with self.lock:
                         self.task_id = None
                     return "abandoned"
@@ -480,7 +499,7 @@ class Miner:
         try:
             return 200, self.pushed.get_nowait()  # alguna que llegó antes de que se cortara
         except queue.Empty:
-            return self.gw.call("GET", f"/tasks/next?miner_id={self.id}&kind={self.kind}")
+            return self.task_request("next", detail=self.kind)
 
     def run(self, websocket: bool = True) -> None:
         threading.Thread(target=self.heartbeat_loop, daemon=True).start()

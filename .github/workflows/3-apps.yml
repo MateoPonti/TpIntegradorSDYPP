@@ -9,12 +9,27 @@ on:
     branches: [main]
     paths: ["pilar2/services/**", "pilar3/k8s/apps/**"]
   workflow_dispatch:
+    inputs:
+      namespace:
+        description: Destino (ejecutar antes Pipeline 2 en el mismo namespace)
+        type: choice
+        options: [tpi-validacion, tpi]
+        default: tpi-validacion
+
+concurrency:
+  group: tpi-deploy-${{ inputs.namespace || 'tpi' }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
   id-token: write
 
+defaults:
+  run:
+    shell: bash
+
 env:
+  DEPLOY_NAMESPACE: ${{ inputs.namespace || 'tpi' }}
   # B3 (27/11): el repositorio es `tp3`, no `tpi`, y las imagenes llevan el prefijo `tpi-`. Es donde estan
   # las que **corren hoy**: el Artifact Registry lo heredamos del TP3 junto con el cluster. Antes el pipeline
   # publicaba en `tpi/<servicio>`, un repositorio distinto, asi que desplegaba imagenes que no eran las que
@@ -24,13 +39,25 @@ env:
 jobs:
   build:
     # Se saltea hasta que carguen las variables de GCP en GitHub (ver pilar3/README.md)
-    if: vars.GCP_WIF_PROVIDER != ''
+    if: github.event_name == 'workflow_dispatch' || vars.GCP_WIF_PROVIDER != ''
     runs-on: ubuntu-latest
     strategy:
       matrix:
         service: [coordinator, pool, gateway, notifier]
     steps:
       - uses: actions/checkout@v7
+      - name: Check deployment configuration
+        env:
+          GCP_WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
+          GCP_DEPLOYER_SA: ${{ vars.GCP_DEPLOYER_SA }}
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          GCP_REGION: ${{ vars.GCP_REGION }}
+          GKE_CLUSTER: ${{ vars.GKE_CLUSTER }}
+          GKE_ZONE: ${{ vars.GKE_ZONE }}
+        run: |
+          for name in GCP_WIF_PROVIDER GCP_DEPLOYER_SA GCP_PROJECT_ID GCP_REGION GKE_CLUSTER GKE_ZONE; do
+            test -n "${!name}" || { echo "::error::Falta variable $name"; exit 1; }
+          done
       - uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
@@ -45,9 +72,10 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
-    environment: production
+    environment: ${{ inputs.namespace == 'tpi-validacion' && 'validation' || 'production' }}
     steps:
       - uses: actions/checkout@v7
+      - run: python -m pip install PyYAML==6.0.4
       - uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
@@ -62,8 +90,25 @@ jobs:
         run: |
           sed -i "s#newName: REGISTRY/#newName: $REGISTRY/#; s#newTag: latest#newTag: ${{ github.sha }}#" kustomization.yaml
       - run: |
-          kubectl apply -k pilar3/k8s/apps
-          kubectl apply -k pilar3/k8s/observability   # PodMonitors y alertas (Prometheus del cluster)
+          kubectl kustomize pilar3/k8s/apps | python pilar3/tools/render_namespace.py "$DEPLOY_NAMESPACE" > /tmp/tpi-apps.yaml
+          kubectl apply -f /tmp/tpi-apps.yaml
+          if [ "$DEPLOY_NAMESPACE" = tpi ]; then
+            kubectl apply -k pilar3/k8s/observability   # conservar el alcance de producción
+          fi
           for d in coordinator pool gateway notifier; do
-            kubectl -n tpi rollout status deployment/$d --timeout=300s
+            kubectl -n "$DEPLOY_NAMESPACE" rollout status deployment/$d --timeout=300s
           done
+      - name: Validate status through port-forward (no miners in GCP)
+        run: |
+          kubectl -n "$DEPLOY_NAMESPACE" port-forward service/coordinator 18080:80 > /tmp/tpi-port-forward.log 2>&1 &
+          forward_pid=$!
+          trap 'kill "$forward_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl --fail --silent --show-error --max-time 5 http://127.0.0.1:18080/status > /tmp/tpi-status.json &&
+              python -c 'import json; s=json.load(open("/tmp/tpi-status.json")); print(json.dumps(s, indent=2)); assert s["chain_height"] >= 1; assert all(s["services"].get(k) == "ok" for k in ("coordinator", "pool", "gateway", "notifier", "redis", "rabbitmq"))'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::El despliegue no alcanzó un /status saludable"
+          exit 1

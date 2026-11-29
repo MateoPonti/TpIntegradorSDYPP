@@ -85,6 +85,7 @@ MAX_WS = env_int("WS_MAX_MINERS", 500)
 REQUIRE_SIGNED_RESULTS = env_str("REQUIRE_SIGNED_RESULTS", "1") == "1"
 WORKER_KEY_TTL = 7 * 86400  # la clave atada vence a los 7 días sin authorize (un pod que no vuelve no deja basura)
 AUTHORIZE_TIMEOUT = 10.0  # segundos para contestar el desafío del WebSocket
+TASK_SIGNATURE_WINDOW = 60  # tolerancia de reloj para las operaciones HTTP firmadas
 PUSH_POLL = env_float("WS_PUSH_POLL_SECONDS", 0.5)  # cada cuánto mira si el worker ya entregó (sin aviso local)
 
 LEASED = Counter("tasks_leased_total", "Tareas prestadas a mineros", ["kind"])
@@ -449,10 +450,29 @@ def lease_owner_ok(lease: dict, ident: dict | None, miner_id: str | None) -> boo
     return bool(who) and who == lease.get("miner_id")
 
 
+async def check_task_signature(miner_id: str | None, action: str, task_id: str, detail: str,
+                               timestamp: int, request_id: str, signature: str) -> None:
+    """Autentica antes de prestar o modificar leases; el token compartido no prueba identidad."""
+    if (not miner_id or abs(time.time() - timestamp) > TASK_SIGNATURE_WINDOW
+            or not re.fullmatch(r"[0-9a-f]{32}", request_id)):
+        raise HTTPException(401, "pedido sin firma vigente del worker")
+    r = state["r"]
+    pubkey = await r.get(keys.worker_pubkey(miner_id))
+    msg = firmas.task_request_message(miner_id, action, task_id, detail, timestamp, request_id)
+    if not pubkey or not firmas.verify(pubkey, msg, signature):
+        raise HTTPException(401, "firma del pedido inválida; primero autorizar el worker")
+    # La misma firma no puede pedir más tareas ni prolongar/reliberar un lease (tampoco en otra réplica).
+    nonce_key = f"workerrequest:{miner_id}:{request_id}"
+    if not await r.set(nonce_key, "1", nx=True, ex=2 * TASK_SIGNATURE_WINDOW + 1):
+        raise HTTPException(401, "pedido firmado ya utilizado")
+
+
 @app.get("/tasks/next")
-async def next_task(miner_id: str, kind: str = "cpu", ident: dict | None = Depends(auth)):
+async def next_task(miner_id: str, kind: str = "cpu", ident: dict | None = Depends(auth),
+                    timestamp: int = 0, request_id: str = "", signature: str = ""):
     if ident:  # worker con token propio: el nombre sale del token
         miner_id = ident["miner_id"]
+    await check_task_signature(miner_id, "next", "", kind, timestamp, request_id, signature)
     return await take_task(miner_id, kind)
 
 
@@ -511,8 +531,11 @@ async def pick_task(miner_id: str, kind: str) -> dict | Response:
 
 
 @app.post("/tasks/{task_id}/renew")
-async def renew(task_id: str, miner_id: str | None = None, ident: dict | None = Depends(auth)):
+async def renew(task_id: str, miner_id: str | None = None, ident: dict | None = Depends(auth),
+                timestamp: int = 0, request_id: str = "", signature: str = ""):
     """El wrapper pregunta entre tramo y tramo. 410 = el bloque se cerró: abandonar. 409 = no es tuyo."""
+    miner_id = ident["miner_id"] if ident else miner_id
+    await check_task_signature(miner_id, "renew", task_id, "", timestamp, request_id, signature)
     r = state["r"]
     raw = await r.get(keys.lease(task_id))
     if raw is None:
@@ -537,7 +560,7 @@ async def renew(task_id: str, miner_id: str | None = None, ident: dict | None = 
 
 @app.post("/tasks/{task_id}/release")
 async def release(task_id: str, miner_id: str | None = None, ident: dict | None = Depends(auth),
-                  reason: str | None = None):
+                  reason: str | None = None, timestamp: int = 0, request_id: str = "", signature: str = ""):
     """El minero devuelve la tarea. Vuelve a la cola al instante, sin esperar los 60 s del préstamo.
 
     Sin `reason` (o con cualquier otro) es "no pude": se le rompió el motor y cuenta como una falla
@@ -549,6 +572,8 @@ async def release(task_id: str, miner_id: str | None = None, ident: dict | None 
     `reason` va último en la firma a propósito, para que las llamadas que ya existían
     (`release(task_id, miner_id, ident)`) sigan andando por posición. A FastAPI el orden de los
     parámetros no le importa: lo lee de la query igual."""
+    miner_id = ident["miner_id"] if ident else miner_id
+    await check_task_signature(miner_id, "release", task_id, reason or "", timestamp, request_id, signature)
     r = state["r"]
     raw = await r.get(keys.lease(task_id))
     if raw is None:

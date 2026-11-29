@@ -11,6 +11,7 @@ Los que usan Redis necesitan REDIS_URL (ver test_lua.py).
 import asyncio
 import json
 import time
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import HTTPException
@@ -115,6 +116,8 @@ class FakeRequest:
 def _state(gw, monkeypatch, r):
     ex = FakeExchange()
     monkeypatch.setattr(gw, "REQUIRE_SIGNED_RESULTS", False)  # la firma de resultados se prueba en test_push.py
+    # Estos tests aíslan dueño/reaper; firmas HTTP y replay se prueban sin mocks en test_task_signatures.py.
+    monkeypatch.setattr(gw, "check_task_signature", AsyncMock())
     monkeypatch.setattr(gw, "state", {"r": r, "exchange": ex, "dlx": FakeExchange(), "solved": set(),
                                       "sockets": set()})
     return ex

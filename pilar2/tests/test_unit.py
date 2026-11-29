@@ -647,7 +647,7 @@ def test_agente_libera_leases_al_sigterm():
     assert m.stopping and m.wake.is_set()  # el handler solo marca: no hace red ni mata el motor
     assert m.release_pending("shutdown") == 3
     # La que estaba minando y las dos que el gateway ya había empujado (y por lo tanto prestado).
-    assert [p for _, p in gw.calls] == [
+    assert [p.split("&timestamp=")[0] for _, p in gw.calls] == [
         "/tasks/en-curso/release?miner_id=cpu-1&reason=shutdown",
         "/tasks/empujada-1/release?miner_id=cpu-1&reason=shutdown",
         "/tasks/empujada-2/release?miner_id=cpu-1&reason=shutdown",
@@ -668,7 +668,7 @@ def test_agente_corta_el_rango_a_mitad_y_lo_devuelve():
     assert m.mine({"task_id": "t1", "block_id": "b1", "base": "x", "prefix": "0", "from": 0, "to": 99}) == "shutdown"
     assert tramos == [(0, 9)]  # termina el tramo que ya había arrancado y no sigue con el resto
     assert m.task_id is None
-    assert [p for _, p in gw.calls] == ["/tasks/t1/release?miner_id=cpu-1&reason=shutdown"]
+    assert [p.split("&timestamp=")[0] for _, p in gw.calls] == ["/tasks/t1/release?miner_id=cpu-1&reason=shutdown"]
 
 
 def test_agente_entrega_el_nonce_aunque_se_este_apagando():

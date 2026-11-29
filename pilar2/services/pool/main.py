@@ -33,6 +33,8 @@ CPU_MAX = env_int("CPU_MINERS_MAX", 8)
 CPU_IDLE = env_float("CPU_IDLE_SECONDS", 60)
 WINDOW = env_float("HASHRATE_WINDOW_SECONDS", 300)
 SIGNAL_TTL = env_int("POOL_SIGNAL_TTL_SECONDS", 60)  # si el pool muere, la señal vence
+BLOCK_TIME_SAMPLES = max(3, env_int("BLOCK_TIME_SAMPLES", 10))
+BLOCK_TIME_WINDOW = env_float("BLOCK_TIME_WINDOW_SECONDS", 300)
 
 MINERS = Gauge("miners_alive", "Mineros vivos (sin cuarentena)", ["kind"])
 HASHRATE = Gauge("hashrate_total", "Hashrate real que cuenta para el prefijo", ["kind"])
@@ -83,11 +85,17 @@ async def tick(r, channel) -> None:
     total = sum(m["hashrate"] for m in active)
 
     previous = json.loads(await r.get(keys.POOL_PLAN) or "{}")
+    overhead, sample_count = 0.0, 0
     if MODE == "fixed":
         prefix = DIFFICULTY_PREFIX
     else:
+        height = await r.llen(keys.CHAIN)
+        sample_keys = [keys.block(i) for i in range(max(1, height - BLOCK_TIME_SAMPLES), height)]
+        samples = [json.loads(raw) for raw in await r.mget(sample_keys) if raw] if sample_keys else []
+        overhead, sample_count = decision.block_overhead(samples, now, BLOCK_TIME_WINDOW)
         current = len(previous.get("prefix", "0" * PREFIX_MIN))
-        prefix = "0" * decision.choose_prefix_len(current, total, TARGET, PREFIX_MIN, PREFIX_MAX, RAISE_MARGIN)
+        prefix = "0" * decision.choose_prefix_len(current, total, TARGET, PREFIX_MIN, PREFIX_MAX,
+                                                 RAISE_MARGIN, overhead_seconds=overhead)
     size = decision.range_size(len(prefix), FRAGMENT, MIN_RANGE_GPU if gpu else MIN_RANGE_CPU)
 
     has_work = bool(await r.exists(keys.MINING_CURRENT)) or await r.llen(keys.TX_PENDING) > 0
@@ -98,7 +106,8 @@ async def tick(r, channel) -> None:
     pending = await rabbit.queue_length(channel, rabbit.TASKS_QUEUE)
 
     plan = {"prefix": prefix, "range_size": size, "hashrate": total, "mode": MODE,
-            "gpu_alive": len(gpu), "cpu_alive": len(cpu), "ts": now}
+            "gpu_alive": len(gpu), "cpu_alive": len(cpu), "ts": now,
+            "block_overhead_seconds": overhead, "block_time_samples": sample_count}
     signal = {"gpu_alive": len(gpu), "cpu_alive": len(cpu), "pending_tasks": pending, "prefix": prefix,
               "hashrate": total, "has_work": has_work, "desired_cpu_miners": desired}
     await r.set(keys.POOL_PLAN, json.dumps(plan), ex=SIGNAL_TTL)

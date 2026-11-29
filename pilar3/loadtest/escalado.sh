@@ -9,6 +9,7 @@ BASE_URL=${BASE_URL:-}
 PREFIX=${PREFIX:-0000000}
 FRAGMENT=${FRAGMENT:-10}
 BULK=${BULK:-1000}
+REPEATS=${REPEATS:-10}
 OUT=${OUT:-$HERE/resultados/$(date +%F)-escalado}
 
 if [[ ${1:-} != --run ]]; then
@@ -16,20 +17,21 @@ if [[ ${1:-} != --run ]]; then
 Plan Task 18 (no se ejecutó ningún cambio):
   GKE: $GKE_CONTEXT, namespace tpi; dificultad fija $PREFIX y fragmentación $FRAGMENT %.
   k3s: ${K3S_CONTEXT:-sin definir}, namespace tpi-miners; 4 y 8 mineros CPU, KEDA en pausa.
-  Carga: $BULK tx, 3 corridas por punto (matrix.sh y bench.py originales).
+  Carga: $BULK tx, $REPEATS corridas por punto (matrix.sh y bench.py originales).
   Salida: $OUT. Se comparan ingesta y confirmación; al salir se restaura configuración previa.
 Uso: BASE_URL=https://... K3S_CONTEXT=... bash pilar3/loadtest/escalado.sh --run
 Requiere mineros GPU desconectados, ausencia de tráfico ajeno y relojes sincronizados.
+La cuota del génesis debe alcanzar para la carga; 429 invalida la corrida. Preparar entorno controlado.
 EOF
   exit 0
 fi
 : "${BASE_URL:?definir BASE_URL}"
 : "${K3S_CONTEXT:?definir K3S_CONTEXT explícitamente}"
 [[ $K3S_CONTEXT != "$GKE_CONTEXT" ]] || { echo 'Los contextos GKE y k3s deben ser distintos.' >&2; exit 2; }
-[[ $PREFIX =~ ^0{1,8}$ && $BULK =~ ^[1-9][0-9]*$ ]] || { echo 'Prefijo o bulk inválido.' >&2; exit 2; }
+[[ $PREFIX =~ ^0{1,8}$ && $BULK =~ ^[1-9][0-9]*$ && $REPEATS =~ ^[1-9][0-9]*$ ]] || { echo 'Prefijo, bulk o repeticiones inválidos.' >&2; exit 2; }
 TPI_PYTHON=$(command -v "${PYTHON_BIN:-python3}")
 TPI_KUBECTL=$(command -v kubectl)
-export TPI_PYTHON TPI_KUBECTL HERE GKE_CONTEXT BASE_URL
+export TPI_PYTHON TPI_KUBECTL HERE GKE_CONTEXT BASE_URL REPEATS
 kc() { "$TPI_KUBECTL" --context "$GKE_CONTEXT" -n tpi "$@"; }
 km() { "$TPI_KUBECTL" --context "$K3S_CONTEXT" -n tpi-miners "$@"; }
 
@@ -66,7 +68,7 @@ trap 'exit 143' TERM
 # matrix.sh usa kubectl/python3 sin contexto: estas funciones afectan solo este proceso y sus hijos.
 # No cambian el contexto global del usuario ni los archivos de la cátedra.
 kubectl() { "$TPI_KUBECTL" --context "$GKE_CONTEXT" "$@"; }
-python3() { "$TPI_PYTHON" "$HERE/medir_corrida.py" "$@"; }
+python3() { "$TPI_PYTHON" "$HERE/medir_corrida.py" "$@" --repeat "$REPEATS"; }
 export -f kubectl python3
 
 echo 'Fijando dificultad en tpi; matrix.sh reiniciará coordinator y pool para cada punto.'

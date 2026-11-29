@@ -193,8 +193,8 @@ prefijo y enlace) · `GET /chain` · `GET /status` (con Redis caído responde ig
 {"v":1,"task_id":"…","block_id":"3-1a2b3c4d","worker":"gpu-PC","from":0,"to":104857,"found":true,"nonce":48213,"hash":"00000…","hashes":48214,"seconds":0.21,"engine_seconds":0.01}
 // tx de premio (primera del bloque siguiente; sender reservado)
 {"tx_id":"reward-3-mateo","sender":"recompensa","receiver":"mateo","amount":4500,"ts":…,"reward_for":3}
-// tx común: el servidor le agrega la comisión (fee) al aceptarla
-{"tx_id":"…","sender":"user-1","receiver":"user-2","amount":1050,"fee":10,"ts":…}
+// tx del génesis: comisión cero desde el 29/11; cuentas firmadas conservan TX_FEE_CENTS
+{"tx_id":"…","sender":"user-1","receiver":"user-2","amount":1050,"fee":0,"ts":…}
 // block.solved (coordinator → outbox → block.events.<pod>: lo escuchan el gateway y el notifier)
 {"v":1,"event_id":"block-3","type":"block.solved","block_id":"3-1a2b3c4d","index":3,"block_hash":"00000…","timestamp":…,"miner":"gpu-PC",
  "txs":[{"tx_id":"…","sender":"user-1","receiver":"user-2","amount":1050}]}
@@ -347,6 +347,40 @@ prefijo y enlace) · `GET /chain` · `GET /status` (con Redis caído responde ig
     gasto de `test_sistema.py` se fondean desde una cuenta así (`TPI_FONDOS_CUENTA` / `TPI_FONDOS_KEY`).
 - Cliente: `pilar2/tools/cuenta.py` (`claves`, `registrar`, `enviar`). `GET /balances/<cuenta>` dice si está registrada y su último `seq`.
 - ~~Pendiente: `MINER_ACCOUNT` sin registrar~~ → **resuelto el 20/11**: tiene que ser una cuenta registrada (ver arriba).
+
+### Correcciones de la devolución del 29/11
+
+**Génesis:** `user-0..96` tienen `fee=0`, incluidas autotransferencias; sólo se reserva el monto.
+Las cuentas firmadas conservan `TX_FEE_CENTS`, aunque el cliente mande otro `fee`.
+`GENESIS_TX_PER_IP_MINUTE=60` limita los envíos del génesis por IP entre todas las réplicas: cada elemento
+del bulk consume un lugar del mismo contador que `/transactions`. Cambiar sender o agregar firma falsa
+no renueva cuota. Redis cuenta atómicamente y vence a los 60 s desde el primer intento; los rechazos no
+extienden ventana ni reservan saldo. Las cuentas firmadas no consumen este cupo. Límite 0 bloquea génesis.
+
+Exceso: `429`, `Retry-After: 60`, `code=genesis_rate_limit`. Bulk parcial conserva `202`, `accepted`, `rejected`
+y errores individuales; si todos sus elementos exceden cuota, devuelve `429`. No reintentar un bulk
+completo parcialmente aceptado: sólo los rechazados. Para `bench.py`, subir cuota en entorno aislado,
+registrar valor y restaurarlo después; el valor público rechaza intencionalmente cargas de 100.000 tx/IP.
+
+Acceso directo: `GENESIS_TRUST_PROXY_HEADERS=0` ignora encabezados inventados. GKE usa `1` porque el LB sólo
+admite Cloudflare y coordinator es ClusterIP: prioriza `CF-Connecting-IP`, luego `X-Forwarded-For` y conexión.
+Requiere que el proxy imponga esos headers y que clientes no alcancen directamente el backend. No habilitar
+en un puerto público directo. Redis guarda cuota en `ratelimit:genesis:<IP>`.
+
+**Préstamos firmados:** `next`, `renew` y `release` requieren clave vinculada por `authorize`, también con
+token compartido. Query: `timestamp`, `request_id` (32 hex aleatorios), `signature`. Firma Ed25519 sobre
+`sdmer:<CHAIN_ID>:task-request:` y JSON compacto `[worker, action, task_id, detail, timestamp, request_id]`.
+`detail` es `kind` en next, `reason` en release y vacío en renew; en next, `task_id` es vacío. Tolerancia de
+reloj 60 s, nonce de un uso en Redis (`workerrequest:<worker>:<request_id>`, TTL 121 s). Falta de firma,
+alteración o replay: `401` antes de tocar leases. Actualizar gateway y agentes CPU/GPU juntos. WebSocket
+conserva desafío firmado; no existe bypass de compatibilidad en las tres rutas HTTP.
+
+**Prefijo con tiempo real:** bloques nuevos guardan `duration_seconds` (armado a sellado) y `hashrate_at_start`.
+Pool descuenta del objetivo el promedio de `duración - 16^largo/hashrate inicial`, limitado por abajo a 0,
+antes de elegir prefijo con histéresis. Hasta `BLOCK_TIME_SAMPLES=10` bloques en `BLOCK_TIME_WINDOW_SECONDS=300`,
+con al menos 3 válidos; ignora bloques sin datos y rearmados. Sin muestras usa cálculo previo; `fixed` no cambia.
+`pool_plan` expone costo observado y cantidad de muestras. Es estimación, no garantía de 10 s: requiere
+validación con GPU. Tests reproducen 14 s totales frente a 4,3 s de PoW y bajan de 8 a 7 ceros.
 
 ### Páginas: explorador, billetera y alta de workers (20/11/2026)
 
@@ -591,8 +625,8 @@ la plata total no tenía tope (el ritmo sí: como mucho un bloque por ventana de
   `HALVING_BLOCKS` (1.000) y baja a la mitad en cada tramo siguiente (25,00, 12,50…). En centavos enteros llega a 0
   después de unos 13 halvings, así que en total se emiten menos de 100.000. En Bitcoin es 50 BTC cada 210.000 bloques
   y un tope de 21 millones.
-- **Comisión:** cada tx paga `TX_FEE_CENTS` (0,10) aparte del monto; también las autotransferencias y las de las
-  cuentas del génesis. El disponible tiene que alcanzar para monto + comisión (se reserva todo junto en el Lua). Al
+- **Comisión:** cada tx firmada paga `TX_FEE_CENTS` (0,10) aparte del monto, incluidas autotransferencias.
+  Desde el 29/11 el génesis paga 0. El disponible tiene que alcanzar para monto + comisión (reserva en Lua). Al
   sellar, la comisión sale del sender y se suma al premio del bloque: `reward_cents = subsidio + comisiones`, que se
   reparte en el bloque siguiente igual que antes (según los nonces de cada minero). Cuando el subsidio llegue a 0,
   los mineros cobran solo las comisiones, como en Bitcoin. La comisión no va en la firma: es fija y la pone el
@@ -630,9 +664,8 @@ en "admitiendo").
 - ~~Firmas Ed25519~~: hechas el 17/11 (cuentas con clave). RabbitMQ con 3 réplicas y Redis con Sentinel también
   (17/11, ver `pilar3/README.md`).
 - ~~Emisión sin tope~~ → **resuelto el 20/11 con el modelo de Bitcoin** (ver "Premio, halving y comisión" arriba).
-- **Prefijo automático con GPU** (pruebas de carga del 20/11): elige 8 ceros porque el minado promedio es 4,3 s, pero
-  de punta a punta cada bloque tarda ~14 s y, con tx llegando todo el tiempo, el sistema se atrasa. Sin decidir:
-  elegir el prefijo con el tiempo real de los últimos bloques, o un margen mayor. Ver
+- **Prefijo automático con GPU:** corregido el 29/11 usando tiempos reales (arriba), con tests locales.
+  Falta validación con GPU y carga sostenida; el caso original daba 4,3 s de minado y ~14 s totales. Ver
   `pilar3/loadtest/resultados/2026-11-20-completa/README.md`.
 - **Limitación conocida:** perder el `.key` es perder la cuenta. No hay recuperación ni cambio de clave (decidido
   el 20/11: como en Bitcoin).

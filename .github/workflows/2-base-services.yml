@@ -9,19 +9,47 @@ on:
     branches: [main]
     paths: ["pilar3/k8s/base/**", "pilar3/k8s/infra/**"]
   workflow_dispatch:
+    inputs:
+      namespace:
+        description: Destino (validar antes de desplegar en tpi)
+        type: choice
+        options: [tpi-validacion, tpi]
+        default: tpi-validacion
+
+concurrency:
+  group: tpi-deploy-${{ inputs.namespace || 'tpi' }}
+  cancel-in-progress: false
+
+env:
+  DEPLOY_NAMESPACE: ${{ inputs.namespace || 'tpi' }}
 
 permissions:
   contents: read
   id-token: write
 
+defaults:
+  run:
+    shell: bash  # -e -o pipefail: no aplicar YAML parcial si falla Kustomize o el renderer
+
 jobs:
   deploy:
     # Se saltea hasta que carguen las variables de GCP en GitHub (ver pilar3/README.md)
-    if: vars.GCP_WIF_PROVIDER != ''
+    if: github.event_name == 'workflow_dispatch' || vars.GCP_WIF_PROVIDER != ''
     runs-on: ubuntu-latest
-    environment: production
+    environment: ${{ inputs.namespace == 'tpi-validacion' && 'validation' || 'production' }}
     steps:
       - uses: actions/checkout@v7
+      - name: Check deployment configuration
+        env:
+          GCP_WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
+          GCP_DEPLOYER_SA: ${{ vars.GCP_DEPLOYER_SA }}
+          GKE_CLUSTER: ${{ vars.GKE_CLUSTER }}
+          GKE_ZONE: ${{ vars.GKE_ZONE }}
+        run: |
+          for name in GCP_WIF_PROVIDER GCP_DEPLOYER_SA GKE_CLUSTER GKE_ZONE; do
+            test -n "${!name}" || { echo "::error::Falta variable $name"; exit 1; }
+          done
+      - run: python -m pip install PyYAML==6.0.4
       - uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
@@ -33,7 +61,9 @@ jobs:
           location: ${{ vars.GKE_ZONE }}
 
       - name: Namespace
-        run: kubectl apply -k pilar3/k8s/base
+        run: |
+          kubectl kustomize pilar3/k8s/base | python pilar3/tools/render_namespace.py "$DEPLOY_NAMESPACE" > /tmp/tpi-namespace.yaml
+          kubectl apply -f /tmp/tpi-namespace.yaml
 
       - name: Secrets (idempotent, values never printed)
         env:
@@ -43,23 +73,27 @@ jobs:
           MINER_TOKEN: ${{ secrets.MINER_TOKEN }}
           SCALING_TOKEN: ${{ secrets.SCALING_TOKEN }}
         run: |
-          kubectl -n tpi create secret generic rabbitmq-auth \
+          for name in RABBIT_USER RABBIT_PASS REDIS_PASS MINER_TOKEN SCALING_TOKEN; do
+            test -n "${!name}" || { echo "::error::Falta secret $name"; exit 1; }
+          done
+          kubectl -n "$DEPLOY_NAMESPACE" create secret generic rabbitmq-auth \
             --from-literal=username="$RABBIT_USER" \
             --from-literal=password="$RABBIT_PASS" \
-            --from-literal=url="amqp://$RABBIT_USER:$RABBIT_PASS@rabbitmq.tpi.svc.cluster.local:5672/" \
+            --from-literal=url="amqp://$RABBIT_USER:$RABBIT_PASS@rabbitmq.$DEPLOY_NAMESPACE.svc.cluster.local:5672/" \
             --from-literal=erlang-cookie="$(printf 'cookie:%s' "$RABBIT_PASS" | sha256sum | cut -c1-48)" \
             --dry-run=client -o yaml | kubectl apply -f -
-          kubectl -n tpi create secret generic redis-auth \
+          kubectl -n "$DEPLOY_NAMESPACE" create secret generic redis-auth \
             --from-literal=password="$REDIS_PASS" \
             --dry-run=client -o yaml | kubectl apply -f -
-          kubectl -n tpi create secret generic gateway-auth \
+          kubectl -n "$DEPLOY_NAMESPACE" create secret generic gateway-auth \
             --from-literal=miner-token="$MINER_TOKEN" \
             --from-literal=scaling-token="$SCALING_TOKEN" \
             --dry-run=client -o yaml | kubectl apply -f -
 
       - name: RabbitMQ and Redis
         run: |
-          kubectl apply -k pilar3/k8s/infra
-          kubectl -n tpi rollout status statefulset/rabbitmq --timeout=300s
-          kubectl -n tpi rollout status statefulset/redis --timeout=300s
+          kubectl kustomize pilar3/k8s/infra | python pilar3/tools/render_namespace.py "$DEPLOY_NAMESPACE" > /tmp/tpi-infra.yaml
+          kubectl apply -f /tmp/tpi-infra.yaml
+          kubectl -n "$DEPLOY_NAMESPACE" rollout status statefulset/rabbitmq --timeout=300s
+          kubectl -n "$DEPLOY_NAMESPACE" rollout status statefulset/redis --timeout=300s
 

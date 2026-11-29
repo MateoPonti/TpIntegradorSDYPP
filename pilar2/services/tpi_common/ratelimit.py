@@ -15,9 +15,12 @@ async def allow(r, key: str, limit: int, window_s: int) -> bool:
     return int(await r.eval(COUNT_LUA, 1, key, window_s)) <= limit
 
 
-def client_ip(request) -> str:
+def client_ip(request, *, trust_headers: bool = True) -> str:
     """IP del cliente. Detrás de Cloudflare viene en CF-Connecting-IP. Traefik pone la que ve en X-Forwarded-For
     (y descarta la que mande el cliente, porque no es un proxy de confianza). Sin proxy, la de la conexión."""
+    # En acceso directo se ignoran headers: cualquiera podría inventarlos para renovar su cuota.
+    if not trust_headers:
+        return request.client.host if request.client else "desconocida"
     headers = request.headers
     if ip := (headers.get("cf-connecting-ip") or "").strip():
         return ip

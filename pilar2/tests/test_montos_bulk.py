@@ -58,7 +58,7 @@ def test_bulk_monto_invalido_no_corta_reservas(redis_db, monkeypatch):
             assert body["results"][1]["error"] == "monto inválido"
             pending = [json.loads(tx) for tx in await r.lrange(keys.TX_PENDING, 0, -1)]
             assert [tx["amount"] for tx in pending] == [100, 200]
-            assert int(await r.get(keys.pending_out("user-1"))) == 300 + 2 * ledger.TX_FEE_CENTS
+            assert int(await r.get(keys.pending_out("user-1"))) == 300  # génesis sin comisión
         finally:
             await r.aclose()
     asyncio.run(go())

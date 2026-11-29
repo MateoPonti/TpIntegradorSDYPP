@@ -34,6 +34,10 @@ MAX_BULK = 10_000
 # Altas de cuentas por IP y por hora (B1.4, 26/11): una granja de identidades (Sybil) necesita muchas cuentas. 20 deja
 # correr los tests de sistema (registran ~7 por corrida) y frena a un script que registra sin parar.
 REGISTER_PER_IP_HOUR = env_int("REGISTER_PER_IP_HOUR", 20)
+# Devolución 29/11: cuota compartida entre réplicas y rutas, por transacción del génesis.
+GENESIS_TX_PER_IP_MINUTE = max(0, env_int("GENESIS_TX_PER_IP_MINUTE", 60))
+# Solo habilitar cuando el acceso externo pasa obligatoriamente por el proxy confiable.
+GENESIS_TRUST_PROXY_HEADERS = env_int("GENESIS_TRUST_PROXY_HEADERS", 0) == 1
 
 TX_ACCEPTED = Counter("tx_accepted_total", "Transacciones aceptadas")
 TX_REJECTED = Counter("tx_rejected_total", "Transacciones rechazadas", ["reason"])
@@ -128,7 +132,7 @@ async def _ms_status(account: str) -> str:
     return await state["r"].get(multisig.status_key(account)) or "activa"
 
 
-async def _submit(body) -> tuple[int, dict]:
+async def _submit(body, *, ip: str) -> tuple[int, dict]:
     try:
         tx = ledger.normalize(body)
     except ledger.InvalidTx as exc:
@@ -137,6 +141,11 @@ async def _submit(body) -> tuple[int, dict]:
     if not cuentas.genesis_transfer_ok(tx["sender"], tx["receiver"]):  # A1 (26/11): el génesis no firma
         TX_REJECTED.labels("genesis fuera del genesis").inc()
         return 400, {"error": "las cuentas del génesis solo transfieren a otras cuentas del génesis (user-0..96)"}
+    genesis = cuentas.is_genesis(tx["sender"])
+    if genesis and not await ratelimit.allow(state["r"], f"ratelimit:genesis:{ip}", GENESIS_TX_PER_IP_MINUTE, 60):
+        TX_REJECTED.labels("genesis rate limit").inc()
+        return 429, {"error": f"demasiadas transacciones del génesis desde esta IP (máximo {GENESIS_TX_PER_IP_MINUTE} por minuto)",
+                     "code": "genesis_rate_limit", "retry_after_seconds": 60}
     if reason := await _crowdfund_closed(tx):
         TX_REJECTED.labels("colecta").inc()
         return 400, {"error": reason}
@@ -144,7 +153,7 @@ async def _submit(body) -> tuple[int, dict]:
         TX_REJECTED.labels("destino inexistente").inc()
         return 400, {"error": f"la cuenta destino no existe: {tx['receiver']}"}
     seq = ""
-    if not cuentas.is_genesis(tx["sender"]):
+    if not genesis:
         # Cuenta propia: tiene que estar registrada y la tx firmada con su clave (opción A del 17/11).
         pubkey = await state["r"].get(keys.account_pubkey(tx["sender"]))
         if pubkey is None and await state["r"].exists(multisig.key(tx["sender"])):
@@ -162,7 +171,8 @@ async def _submit(body) -> tuple[int, dict]:
             TX_REJECTED.labels("firma inválida").inc()
             return 400, {"error": firmas.INVALID}
         tx.update(seq=seq, signature=body["signature"])  # quedan en el bloque: cualquiera puede re-verificar
-    tx["fee"] = ledger.TX_FEE_CENTS  # no va en la firma: es fija y la pone el servidor
+    # El dinero de prueba no puede llegar a los mineros a través de las comisiones (29/11).
+    tx["fee"] = 0 if genesis else ledger.TX_FEE_CENTS  # la fija el servidor, nunca el cliente
     total = tx["amount"] + tx["fee"]  # el disponible tiene que alcanzar para monto + comisión
     rc = await state["reserve"](keys=ledger.reserve_keys(tx), args=[tx["tx_id"], total, json.dumps(tx), str(seq)])
     if rc < 0:
@@ -182,27 +192,32 @@ async def _json(request: Request):
 
 @app.post("/transactions")
 async def post_transaction(request: Request):
-    code, body = await _submit(await _json(request))
-    return JSONResponse(body, status_code=code)
+    code, body = await _submit(await _json(request),
+                               ip=ratelimit.client_ip(request, trust_headers=GENESIS_TRUST_PROXY_HEADERS))
+    return JSONResponse(body, status_code=code, headers={"Retry-After": "60"} if code == 429 else None)
 
 
 @app.post("/transactions/bulk")
 async def post_bulk(request: Request):
-    """Carga masiva: lista de tx. Responde 202 con el resultado de cada una (aceptada o motivo)."""
+    """Carga masiva: resultado por tx; 429 si todas exceden la cuota, 202 en los demás casos."""
     items = await _json(request)
     if not isinstance(items, list) or len(items) > MAX_BULK:
         raise HTTPException(400, f"se esperaba una lista de hasta {MAX_BULK} tx")
     results = []
+    ip = ratelimit.client_ip(request, trust_headers=GENESIS_TRUST_PROXY_HEADERS)
     for index, item in enumerate(items):
         try:
-            results.append(await _submit(item))
+            results.append(await _submit(item, ip=ip))
         except Exception:
             logger.exception("fallo al procesar tx del bulk", extra={"bulk_index": index})
             TX_REJECTED.labels("error interno").inc()
             results.append((400, {"error": "error interno con esta tx"}))
     accepted = sum(1 for code, _ in results if code == 202)
+    limited = sum(1 for code, _ in results if code == 429)
     return JSONResponse({"accepted": accepted, "rejected": len(results) - accepted,
-                         "results": [b for _, b in results]}, status_code=202)
+                         "results": [b for _, b in results]},
+                        status_code=429 if limited and limited == len(results) else 202,
+                        headers={"Retry-After": "60"} if limited else None)
 
 
 @app.get("/transactions/{tx_id}")
