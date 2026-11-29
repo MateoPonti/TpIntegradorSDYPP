@@ -117,6 +117,9 @@ def test_escalado_restaura_contextos_y_estado(tmp_path, fail):
     assert all(ctx == "test-k3s" for ctx, args in calls if args[0] in ("scale", "annotate"))
     assert all(ctx == "test-gke" for ctx, args in calls if args[:2] == ["patch", "configmap"])
     assert not any("monitoring" in args for _, args in calls)
+    # bench.py manda todo desde una IP: la cuota del génesis sube durante la medición (y se restaura arriba).
+    assert any(args[:2] == ["patch", "configmap"] and '"GENESIS_TX_PER_IP_MINUTE":"1000000"' in args[-1]
+               for _, args in calls)
     if not fail:
         for cpu in (4, 8):
             with (out / f"cpu-{cpu}/confirmados.csv").open() as handle:

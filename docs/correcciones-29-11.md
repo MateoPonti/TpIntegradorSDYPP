@@ -61,7 +61,7 @@ Exportar logs existentes de Traefik y coordinator para intervalo anterior, inclu
 si siguen disponibles. Usar Loki para historial si el pod ya rotó. Ejemplo de lectura, con contexto explícito:
 
 ```bash
-rtk kubectl --context gke_tp3distribuidos_us-central1-a_tp3 -n traefik logs deployment/traefik --since-time=2026-11-27T15:55:00Z --timestamps=true
+kubectl --context gke_tp3distribuidos_us-central1-a_tp3 -n traefik logs deployment/traefik --since-time=2026-11-27T15:55:00Z --timestamps=true
 ```
 
 Correlacionar Ray ID, UTC, host, método y status. Registrar si el fallo ocurrió en edge, en origen o en cliente.
@@ -72,7 +72,7 @@ Para nueva corrida, preparar entorno de pruebas con cuota suficiente y guardar h
 `trace_bench.py` envuelve el original, registra sólo errores y nunca reintenta:
 
 ```bash
-rtk python3 pilar3/loadtest/trace_bench.py --trace errores-http.jsonl --base-url https://sdmer.dpdns.org --bulks 100000 --repeat 1 --concurrency 32 --out diagnostico.csv
+python3 pilar3/loadtest/trace_bench.py --trace errores-http.jsonl --base-url https://sdmer.dpdns.org --bulks 100000 --repeat 1 --concurrency 32 --out diagnostico.csv
 ```
 
 Ese comando es una carga real: ejecutarlo sólo durante ventana coordinada con cuota adecuada. No se ejecutó

@@ -10,6 +10,9 @@ PREFIX=${PREFIX:-0000000}
 FRAGMENT=${FRAGMENT:-10}
 BULK=${BULK:-1000}
 REPEATS=${REPEATS:-10}
+# bench.py manda todo desde una IP: durante la medición se sube la cuota del génesis y al salir se restaura.
+# 0 no sirve: en el coordinator 0 bloquea el génesis.
+GENESIS_QUOTA=${GENESIS_QUOTA:-1000000}
 OUT=${OUT:-$HERE/resultados/$(date +%F)-escalado}
 
 if [[ ${1:-} != --run ]]; then
@@ -18,17 +21,18 @@ Plan Task 18 (no se ejecutó ningún cambio):
   GKE: $GKE_CONTEXT, namespace tpi; dificultad fija $PREFIX y fragmentación $FRAGMENT %.
   k3s: ${K3S_CONTEXT:-sin definir}, namespace tpi-miners; 4 y 8 mineros CPU, KEDA en pausa.
   Carga: $BULK tx, $REPEATS corridas por punto (matrix.sh y bench.py originales).
+  Cuota del génesis durante la medición: $GENESIS_QUOTA tx/IP/minuto (se restaura al salir).
   Salida: $OUT. Se comparan ingesta y confirmación; al salir se restaura configuración previa.
 Uso: BASE_URL=https://... K3S_CONTEXT=... bash pilar3/loadtest/escalado.sh --run
 Requiere mineros GPU desconectados, ausencia de tráfico ajeno y relojes sincronizados.
-La cuota del génesis debe alcanzar para la carga; 429 invalida la corrida. Preparar entorno controlado.
+Un 429 de la cuota del génesis invalida la corrida: no borrarlo del resultado.
 EOF
   exit 0
 fi
 : "${BASE_URL:?definir BASE_URL}"
 : "${K3S_CONTEXT:?definir K3S_CONTEXT explícitamente}"
 [[ $K3S_CONTEXT != "$GKE_CONTEXT" ]] || { echo 'Los contextos GKE y k3s deben ser distintos.' >&2; exit 2; }
-[[ $PREFIX =~ ^0{1,8}$ && $BULK =~ ^[1-9][0-9]*$ && $REPEATS =~ ^[1-9][0-9]*$ ]] || { echo 'Prefijo, bulk o repeticiones inválidos.' >&2; exit 2; }
+[[ $PREFIX =~ ^0{1,8}$ && $BULK =~ ^[1-9][0-9]*$ && $REPEATS =~ ^[1-9][0-9]*$ && $GENESIS_QUOTA =~ ^[1-9][0-9]*$ ]] || { echo 'Prefijo, bulk, repeticiones o cuota inválidos.' >&2; exit 2; }
 TPI_PYTHON=$(command -v "${PYTHON_BIN:-python3}")
 TPI_KUBECTL=$(command -v kubectl)
 export TPI_PYTHON TPI_KUBECTL HERE GKE_CONTEXT BASE_URL REPEATS
@@ -43,13 +47,13 @@ mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
 tmp=$(mktemp -d)
 config_changed=0; miners_changed=0
-kc get configmap tpi-config -o json | "$TPI_PYTHON" -c 'import json,sys; d=json.load(sys.stdin)["data"]; print(json.dumps({"data":{k:d.get(k) for k in ("DIFFICULTY_MODE","DIFFICULTY_PREFIX","POOL_FRAGMENT_PERCENT")}}))' > "$tmp/restore-config.json"
+kc get configmap tpi-config -o json | "$TPI_PYTHON" -c 'import json,sys; d=json.load(sys.stdin)["data"]; print(json.dumps({"data":{k:d.get(k) for k in ("DIFFICULTY_MODE","DIFFICULTY_PREFIX","POOL_FRAGMENT_PERCENT","GENESIS_TX_PER_IP_MINUTE")}}))' > "$tmp/restore-config.json"
 km get scaledobject miner-cpu -o json | "$TPI_PYTHON" -c 'import json,sys; d=json.load(sys.stdin); k="autoscaling.keda.sh/paused-replicas"; print(json.dumps({"metadata":{"annotations":{k:d.get("metadata",{}).get("annotations",{}).get(k)}}}))' > "$tmp/restore-keda.json"
 old_replicas=$(km get deployment miner-cpu -o jsonpath='{.spec.replicas}')
 cleanup() {
   rc=$?; trap - EXIT; set +e
   if [[ $config_changed == 1 ]]; then
-    echo 'Restaurando dificultad y fragmentación originales en tpi.'
+    echo 'Restaurando dificultad, fragmentación y cuota del génesis originales en tpi.'
     kc patch configmap tpi-config --type merge --patch-file "$tmp/restore-config.json" || rc=1
     kc rollout restart deployment/coordinator deployment/pool || rc=1
   fi
@@ -71,9 +75,9 @@ kubectl() { "$TPI_KUBECTL" --context "$GKE_CONTEXT" "$@"; }
 python3() { "$TPI_PYTHON" "$HERE/medir_corrida.py" "$@" --repeat "$REPEATS"; }
 export -f kubectl python3
 
-echo 'Fijando dificultad en tpi; matrix.sh reiniciará coordinator y pool para cada punto.'
+echo 'Fijando dificultad y cuota del génesis en tpi; matrix.sh reiniciará coordinator y pool para cada punto.'
 config_changed=1
-kc patch configmap tpi-config --type merge -p '{"data":{"DIFFICULTY_MODE":"fixed"}}'
+kc patch configmap tpi-config --type merge -p "{\"data\":{\"DIFFICULTY_MODE\":\"fixed\",\"GENESIS_TX_PER_IP_MINUTE\":\"$GENESIS_QUOTA\"}}"
 for cpu in ${CPU_POINTS:-4 8}; do  # CPU_POINTS=8 repite un solo punto
   echo "Pausando KEDA y esperando $cpu mineros CPU en $K3S_CONTEXT."
   miners_changed=1
