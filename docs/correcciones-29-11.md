@@ -74,18 +74,14 @@ Cloudflare (pendiente de Agus) o una corrida nueva con los access logs ya activo
 
 ## Pendiente de Agus
 
-Esto sólo lo puede hacer quien tiene la cuenta de Cloudflare. El paso a paso del primer punto está en la
-sección siguiente.
+Esto sólo lo puede hacer quien tiene la cuenta de Cloudflare. **Paso a paso en [para-agus.md](para-agus.md)**,
+con la ventana nueva del 29/11 (21:36:20–21:36:31 UTC) en la que se trabaron 27 pedidos.
 
-- [ ] **Eventos de Cloudflare del 27/11 (9b):** zona `sdmer.dpdns.org`, *Security → Events* (y *Analytics* si
-  está), **16:00–16:13 UTC** (13:00–13:13 en Argentina) con cinco minutos de margen a cada lado; host
-  `sdmer.dpdns.org`, `POST /transactions`. Anotar por evento: hora, Ray ID, acción, producto/regla y status.
-  Si no hay nada, anotarlo como "sin evidencia". Pasar los Ray ID para cruzarlos con los logs de Traefik.
-- [ ] **Rotar el token de la API de Cloudflare** que se usó el 27/11 para el certificado: pasó por WhatsApp y
-  por el chat. Crear uno nuevo (Zone → DNS → Edit, sólo la zona `sdmer.dpdns.org`) y pasárselo a Mateo para
-  actualizar el Secret `cloudflare-api-token` de `cert-manager`. Después borrar el viejo.
+- [ ] **Eventos de Cloudflare (9b)** del 29/11 21:36–21:37 UTC y del 27/11 15:55–16:18 UTC, anotados en este
+  archivo y en el informe (o "sin eventos en Cloudflare").
 - [ ] **Revisar su sección del informe** (1.5 y lo que firma en la sección 2) y la de otro integrante, como
   pide el punto 5.
+- [ ] **Commit, push y mover el tag `entrega-final`** al último commit.
 
 ## Para el integrante con Cloudflare
 
