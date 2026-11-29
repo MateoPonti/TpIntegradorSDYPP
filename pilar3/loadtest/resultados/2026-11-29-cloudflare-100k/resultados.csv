@@ -1,0 +1,2 @@
+bulk,difficulty,fragment_percent,gpu_miners,cpu_miners,submitted_ok,submit_errors,submit_seconds,confirm_seconds,latency_p50_ms,latency_p95_ms,latency_p99_ms,throughput_tx_per_s
+100000,000,10.0,0,0,99973,27,829.775,877.639,259.2,290.3,382.9,120.5

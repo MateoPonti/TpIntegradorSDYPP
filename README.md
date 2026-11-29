@@ -5,7 +5,8 @@ Grupo: Mateo Ponti, María Agustina Ortiz, Federico Kasparian, Justino Bernal.
 Entrega: **viernes 04/12/2026** (se movió del 27/11).
 
 Devolución del 29/11: [correcciones y tareas pendientes del equipo](docs/correcciones-29-11.md).
-**Video:** falta incorporar aquí enlace compartible de la versión corregida; original entregado por WhatsApp.
+**Video (22 min, los cuatro integrantes):** [descargar `SDMER-video-entrega-final.mp4`](https://github.com/MateoPonti/TpIntegradorSDYPP/releases/download/entrega-final/SDMER-video-entrega-final.mp4)
+(versión corregida del 29/11, en la [release `entrega-final`](https://github.com/MateoPonti/TpIntegradorSDYPP/releases/tag/entrega-final)).
 
 Una blockchain con Proof of Work (MD5) en la que varios mineros trabajan juntos sobre el mismo
 bloque, cada uno en un rango de nonces distinto. Los usuarios mandan transferencias, el

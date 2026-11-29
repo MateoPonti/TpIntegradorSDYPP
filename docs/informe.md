@@ -96,10 +96,13 @@ rango distinto de nonces, con Proof of Work `md5(base + str(nonce))`. Corre en `
   ([resultados](../pilar3/loadtest/resultados/2026-11-29-gpu-auto/)). · Autor: Mateo
 - **Dos colas (GPU y CPU):** se dejó una sola; la decisión de separarlas quedó para después de medir.
 - **Por Cloudflare la ingesta baja a la mitad** (de ~240 a ~124 tx/s con `bench.py`, ver 6.2), y en el bulk de
-  100.000 hubo 28 pedidos (0,03 %) que no llegaron al coordinator. En Loki no hay fallas de Traefik ni apagados
-  del coordinator en esa corrida, así que se perdieron antes de Traefik (cliente↔Cloudflare o
-  Cloudflare↔balanceador). Falta cruzarlo con los eventos de Cloudflare; desde el 29/11 Traefik guarda el
-  `Cf-Ray` de cada pedido. · Autor: Mateo
+  100.000 `bench.py` contó 28 errores (0,03 %). Repetido el 29/11 con los logs de acceso de Traefik: 27 errores,
+  todos timeouts del cliente que salieron en el mismo segundo, por **un solo trabón de ~9 s antes de Traefik**
+  (Traefik y el coordinator siguieron atendiendo normal a los pedidos que llegaban). **No se perdió ninguna tx:**
+  en la cadena hay exactamente 100.000 de esa corrida (y 110.000 en las del 27/11), porque esos pedidos llegaron
+  después de los 10 s del cliente y se aceptaron. El 27/11 tiene el mismo hueco a las 16:08:52 UTC. Falta qué
+  vio Cloudflare en esos segundos ([resultados](../pilar3/loadtest/resultados/2026-11-29-cloudflare-100k/)).
+  · Autor: Mateo
 
 ---
 
@@ -165,15 +168,20 @@ tarda casi 12 s.
 
 ### 6.2 Carga · Autor: Mateo (por Cloudflare) y Justino (4 contra 8)
 
-Por `https://sdmer.dpdns.org`, el 27/11, con `bench.py` (una tx por pedido, 32 en paralelo):
+Por `https://sdmer.dpdns.org`, con `bench.py` (una tx por pedido, 32 en paralelo):
 
-| Bulk | Aceptadas | Errores | Ingesta | p50 |
-|---:|---:|---:|---:|---:|
-| 10.000 | 10.000 | 0 | 121 tx/s | 259 ms |
-| 100.000 | 99.972 | 28 | 124 tx/s | 252 ms |
+| Fecha | Bulk | Aceptadas según `bench.py` | Errores | En la cadena | Ingesta | p50 |
+|---|---:|---:|---:|---:|---:|---:|
+| 27/11 | 10.000 | 10.000 | 0 | 10.000 | 121 tx/s | 259 ms |
+| 27/11 | 100.000 | 99.972 | 28 | 100.000 | 124 tx/s | 252 ms |
+| 29/11 | 100.000 | 99.973 | 27 | 100.000 | 121 tx/s | 259 ms |
 
-Los pedidos chicos y la latencia habitual no indican límites de 100 s/100 MB, pero no descartan WAF ni otros
-fallos en esos 28 pedidos; falta correlación de eventos y logs. La ingesta medida es la mitad que por
+Los errores no son fallas sueltas: en cada corrida de 100.000 hubo **un solo trabón de ~9 s** (16:08:52 UTC
+el 27/11, 21:36:20 UTC el 29/11) que dejó colgados casi todos los pedidos en vuelo (27 o 28 de 32); el cliente
+corta a los 10 s y los cuenta como error. El 29/11, con los logs de acceso de Traefik prendidos, se vio que
+esos pedidos no llegaban a Traefik mientras los demás se atendían en milisegundos, y la cadena muestra que
+llegaron después y se aceptaron: **no se perdió ninguna tx**. Qué los trabó (Cloudflare o el camino hasta el
+balanceador) sólo puede verse en el panel de Cloudflare. La ingesta medida es la mitad que por
 la IP directa el 20/11 (~240 tx/s, p50 ~110 ms): con 32 pedidos en paralelo, la ingesta es más o menos
 32 ÷ latencia, y el proxy agrega ~140 ms. `throughput_tx_per_s` de `bench.py` mide **ingesta** (los 202), no
 confirmación.

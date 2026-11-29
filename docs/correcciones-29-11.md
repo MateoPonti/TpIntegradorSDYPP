@@ -19,7 +19,7 @@ creó una rama remota `dev`. El integrante con acceso ejecuta los pasos de GCP, 
 | 7. TLS interno | Limitación y plan de migración explicados, alternativa admitida por devolución | No se implementó TLS interno ni se afirma que esté activo |
 | 8. CD | **Hecho el 29/11** (Mateo): WIF, environments y Secrets cargados; Pipelines 2 y 3 en `success` contra `tpi-validacion` (ver "Evidencia del 29/11") | — |
 | 9a. Prefijo GPU | Implementado: presupuesto según tiempo real reciente; tests 14 s → 8 a 7 ceros | **Medido el 29/11** con la 1050 Ti: 8 ceros, 4,5 s de mediana, sin atraso ([resultados](../pilar3/loadtest/resultados/2026-11-29-gpu-auto/)) |
-| 9b. Cloudflare | Logs de acceso de Traefik activos en producción desde el 29/11 (con `Cf-Ray`, sin IP). Loki del 27/11: ni Traefik ni el coordinator registraron fallas en la corrida | **Agus:** eventos de Cloudflare de esa corrida (ver "Pendiente de Agus") |
+| 9b. Cloudflare | **Hecho el lado Traefik el 29/11:** access logs con `Cf-Ray`; 100.000 por Cloudflare repetidas: 27 timeouts por un solo trabón de ~9 s antes de Traefik, y las 100.000 tx en la cadena (el 27/11, igual: 110.000) | **Agus:** qué vio Cloudflare a las 21:36:20 del 29/11 y 16:08:52 del 27/11 ([para-agus.md](para-agus.md)) |
 | 9c. 4 vs 8 CPU | Ejecutor y resumen admiten 10 corridas por punto | **Medido el 29/11:** 10 corridas por punto, 20.000/20.000 tx confirmadas; hashrate 3,12 → 6,33 MH/s (2,03×), confirmado 5,0 → 14,1 tx/s (suerte del PoW) ([resultados](../pilar3/loadtest/resultados/2026-11-29-escalado/)) |
 | 10. Video | **Editado el 29/11** (Mateo): grabación real de la terminal con la GTX 1050 Ti en lugar del clip armado, sin la indicación del guion ni las notas internas del pie, cartel con quién habla, sin el silencio de la demo y placa de cierre | Que cada uno diga su nombre con su voz y demos más largas necesitan grabar de nuevo |
 
@@ -68,16 +68,24 @@ cambio de pod Cloudflare devolvió un 522 a un pedido; los siguientes dieron 200
   que los 28 pedidos se hayan perdido por réplicas que se apagaban.
 - Sellado parejo, ~10 bloques por minuto, salvo 4 y 7 a las 16:08 y 16:09.
 
-Conclusión: los 28 pedidos no fallaron ni en Traefik ni en el coordinator; se perdieron antes, entre `bench.py`
-y Cloudflare o entre Cloudflare y el balanceador. Para separar esos dos casos hacen falta los eventos de
-Cloudflare (pendiente de Agus) o una corrida nueva con los access logs ya activos.
+Sin access logs, que Traefik no tenga líneas no prueba nada sobre esos pedidos. Por eso se repitió la corrida.
+
+**100.000 por Cloudflare con los access logs (29/11, 21:35–21:50 UTC).** 99.973 aceptadas según `bench.py` y
+27 errores, todos timeouts del cliente que salieron a las 21:36:20 UTC. En la cadena (campo `ts` de cada tx)
+las aceptadas bajan de ~123 a 12–20 por segundo entre 21:36:22 y 21:36:30, y Traefik (en Loki) atendía en
+milisegundos los pedidos que sí llegaban: el trabón fue antes de Traefik. **En la cadena hay exactamente
+100.000 tx de la corrida**: los 27 llegaron después de los 10 s y se aceptaron. Mirando así el 27/11: 110.000 tx
+exactas en las corridas de 10.000 y 100.000, y el mismo hueco de ~9 s a las 16:08:52 UTC. Los "28 pedidos
+perdidos" tampoco se perdieron. Detalle en
+[resultados del 29/11](../pilar3/loadtest/resultados/2026-11-29-cloudflare-100k/). Falta qué vio Cloudflare en
+esos dos momentos (pendiente de Agus).
 
 ## Pendiente de Agus
 
 Esto sólo lo puede hacer quien tiene la cuenta de Cloudflare. **Paso a paso en [para-agus.md](para-agus.md)**,
 con la ventana nueva del 29/11 (21:36:20–21:36:31 UTC) en la que se trabaron 27 pedidos.
 
-- [ ] **Eventos de Cloudflare (9b)** del 29/11 21:36–21:37 UTC y del 27/11 15:55–16:18 UTC, anotados en este
+- [ ] **Eventos de Cloudflare (9b)** del 29/11 21:36–21:37 UTC y del 27/11 16:08:30–16:09:30 UTC, anotados en este
   archivo y en el informe (o "sin eventos en Cloudflare").
 - [ ] **Revisar su sección del informe** (1.5 y lo que firma en la sección 2) y la de otro integrante, como
   pide el punto 5.

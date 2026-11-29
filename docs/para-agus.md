@@ -11,11 +11,12 @@ Todo esto lo hace Agus de punta a punta, incluido anotarlo en el repo y mover el
 
 - 100.000 tx con `bench.py` (32 en paralelo). Fallaron **27**, todas por timeout del cliente (10 s), **todas a
   la vez**: pedidos que arrancaron a las **21:36:20 UTC del 29/11** (18:36:20 en Argentina).
-- Entre 21:36:21 y 21:36:31 Traefik siguió atendiendo, pero bajó de ~125 a ~20 pedidos por segundo, todos
-  rápidos y sin errores. Esos 27 **no llegaron a Traefik**: se trabaron antes, en Cloudflare o entre Cloudflare
-  y el balanceador de GCP.
-- El 27/11 fueron 28 errores en una corrida igual. Seguramente fue lo mismo: un solo evento que agarra casi
-  todos los pedidos en vuelo.
+- Entre 21:36:22 y 21:36:30 Traefik siguió atendiendo, pero bajó de ~125 a ~20 pedidos por segundo, todos
+  rápidos y sin errores. Esos 27 **no llegaban a Traefik**: se trabaron antes, en Cloudflare o entre Cloudflare
+  y el balanceador de GCP. Llegaron más tarde y se aceptaron (en la cadena están las 100.000): no se perdió
+  nada, pero se trabaron ~9 s.
+- El 27/11 fueron 28 errores en una corrida igual, por el mismo motivo: en la cadena hay un hueco igual que
+  arranca a las **16:08:52 UTC**.
 
 Lo que falta saber es **qué vio Cloudflare** en esos segundos. Eso sólo está en tu panel (el token de DNS que
 está en el cluster no puede leer analíticas: se probó el 29/11).
@@ -27,7 +28,7 @@ está en el cluster no puede leer analíticas: se probó el 29/11).
    horas en **UTC** (revisar la zona horaria del selector).
 3. Mirar estos dos intervalos, con filtro host `sdmer.dpdns.org`, método `POST`, path `/transactions`:
    - **29/11, 21:36:00 a 21:37:00 UTC** (el de hoy, el más importante).
-   - **27/11, 15:55 a 16:18 UTC** (13:00 a 13:13 en Argentina, con 5 minutos de margen).
+   - **27/11, 16:08:30 a 16:09:30 UTC** (13:08:30 en Argentina).
 4. Si aparecen eventos, anotar de cada uno: hora, **Ray ID**, acción (block / challenge / skip / log),
    producto o regla y status.
 5. Mirar también **Analytics → Traffic** (o *HTTP Traffic*) en esos minutos: si hay errores **5xx** del
@@ -77,7 +78,7 @@ Sólo se fuerza el tag, nunca `main`. Avisale al grupo que lo moviste.
 
 ## Checklist
 
-- [ ] Eventos de Cloudflare del 29/11 21:36 UTC y del 27/11 16:00 UTC (o "sin eventos"), anotados en
+- [ ] Eventos de Cloudflare del 29/11 21:36 UTC y del 27/11 16:08 UTC (o "sin eventos"), anotados en
       `correcciones-29-11.md` y en el informe
 - [ ] Informe: su sección y la de otro, con la línea de quién revisó
 - [ ] Commit y push a `main`, y tag `entrega-final` movido al último commit

@@ -302,9 +302,10 @@ medición interna, y se anota en los resultados que el bulk grande se midió por
 
 El tamaño y latencia habituales no indican choque con límites de body o timeout: `bench.py` manda **una tx
 por pedido** (32 en paralelo), de unos 80 bytes y ~250 ms. Eso no descarta reglas WAF u otros fallos.
-Los 28 errores siguen sin clasificar: `tx_rejected_total` no subió, pero esto no prueba que el pedido no
-llegara (también podría perderse la respuesta después de aceptar). Coinciden con escalado del HPA;
-coincidencia no demuestra causa. Falta cruzar eventos Cloudflare y logs Traefik; ver
+Los 28 errores no fueron tx perdidas: en la cadena hay exactamente 100.000 tx de esa corrida. Fue un solo
+trabón de ~9 s (16:08:52 UTC) antes de Traefik: los pedidos en vuelo tardaron más de los 10 s del cliente y se
+aceptaron igual. El 29/11 se repitió con los logs de acceso de Traefik y pasó lo mismo (27 errores, 100.000
+tx en la cadena); ver [resultados del 29/11](loadtest/resultados/2026-11-29-cloudflare-100k/) y
 [`docs/correcciones-29-11.md`](../docs/correcciones-29-11.md).
 **Cloudflare sí baja la ingesta a la mitad:** el 20/11, por la IP directa, el mismo bulk daba ~240 tx/s con p50
 de ~110 ms (`resultados/2026-11-20-completa/bulks_cpu.csv`); ahora da ~124 tx/s con p50 de ~250 ms. Con 32
