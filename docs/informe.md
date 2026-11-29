@@ -186,7 +186,7 @@ la IP directa el 20/11 (~240 tx/s, p50 ~110 ms): con 32 pedidos en paralelo, la 
 32 ÷ latencia, y el proxy agrega ~140 ms. `throughput_tx_per_s` de `bench.py` mide **ingesta** (los 202), no
 confirmación.
 
-**4 contra 8 mineros CPU (Task 18, A6),** 1.000 tx con prefijo fijo 7, 3 corridas por punto
+**4 contra 8 mineros CPU (Task 18, A6),** el 27/11: 1.000 tx con prefijo fijo 7, 3 corridas por punto
 (`pilar3/loadtest/resultados/2026-11-27-escalado/`):
 
 | Mineros CPU | Confirmado (tx/s) por corrida | Mediana | Ingesta |

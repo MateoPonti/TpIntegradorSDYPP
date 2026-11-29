@@ -48,15 +48,25 @@ No apagar el WAF, no pasar el DNS a "DNS only" ni abrir la IP del origen: sólo 
 - Capturas: si las querés guardar, en `pilar3/loadtest/resultados/2026-11-29-cloudflare-100k/` (sin datos de la
   cuenta: tapar mail, id de cuenta y tokens).
 
-## 2. Revisar el informe (punto 5) — lo pidió el profe
+## 2. Revisión cruzada del informe (punto 5) — lo pidió el profe
 
-En [`docs/informe.md`](informe.md):
+El profe pidió que el informe tenga una revisión cruzada. La hacés vos, de todo el informe
+([`docs/informe.md`](informe.md)):
 
-- Leer lo que firma Agus: la sección **1.5 Infraestructura**, y en la sección **2** los puntos del CD,
-  NetworkPolicies y TLS interno. Algunos se actualizaron el 29/11 con lo que se hizo (por ejemplo el CD, que
-  ya corre): fijate que sigan diciendo lo que vos sabés que es así, y corregí lo que no.
-- Leer **otra sección de otro integrante** (la revisión cruzada que pide el profe).
-- Al final del informe, anotar quién revisó qué y la fecha (por ejemplo: "Agus revisó 1.5 y 6.2, 01/12").
+1. **Tus partes:** la sección **1.5 Infraestructura** y, en la sección **2**, los puntos del CD,
+   NetworkPolicies y TLS interno. Algunos se actualizaron el 29/11 con lo que se hizo (por ejemplo el CD, que
+   ya corre): fijate que digan lo que vos sabés que es así, y corregí lo que no.
+2. **Las de los demás:** leé el resto de las secciones (1.1 a 1.4, 2, 3, 6 y 7) y comprobá que lo que dicen
+   coincida con el repo y con el sistema publicado: que los links abran, que los números estén en los
+   resultados que citan (`pilar3/loadtest/resultados/...`) y que no quede nada contradictorio entre secciones.
+   Si algo está mal, corregilo.
+3. **Al final del informe**, agregá una sección corta:
+
+   ```markdown
+   ## Revisión cruzada
+
+   Revisó: María Agustina Ortiz, <fecha>. Secciones: todas. Cambios: <lo que corregiste, o "ninguno">.
+   ```
 
 ## 3. Dejar todo en `dev` y en `main`, y mover el tag `entrega-final`
 
@@ -99,5 +109,5 @@ Sólo se fuerza el tag, nunca `main` ni `dev`. Avisale al grupo cuando termines.
 
 - [ ] Eventos de Cloudflare del 29/11 21:36 UTC y del 27/11 16:08 UTC (o "sin eventos"), anotados en
       `correcciones-29-11.md` y en el informe
-- [ ] Informe: su sección y la de otro, con la línea de quién revisó
+- [ ] Revisión cruzada de todo el informe, con la sección "Revisión cruzada" al final
 - [ ] Todo en `dev` y en `main`, sin ramas nuevas, y tag `entrega-final` movido al último commit

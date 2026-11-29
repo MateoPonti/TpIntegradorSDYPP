@@ -14,7 +14,7 @@ ramas, `main` y `dev`, iguales; las de las tasks ya mergeadas se borraron. El in
 | 2. Spam del génesis | Implementado: 60 tx/IP/minuto configurable, Redis atómico, individual y bulk comparten cuota | **Comprobado en producción el 29/11** por Cloudflare: la 61.ª tx da 429 con `Retry-After: 60` |
 | 3. Suplantación de workers | Implementado: next/renew/release firmados, timestamp y nonce de un uso | **Comprobado el 29/11:** sin firma da 401; agentes CPU (k3d) y GPU actualizados y minando en producción |
 | 4. Tag entrega-final | **Movido el 29/11** (Mateo) al último commit de `main`, con la release `entrega-final` y el video | Si alguien hace otro commit antes del 04/12, volver a moverlo (comandos en [para-agus.md](para-agus.md)) |
-| 5. Informe y video en README | Revisión técnica actualizada; decisiones registradas | Revisión cruzada humana, exportación final y URL compartible del video |
+| 5. Informe y video en README | **Hecho el 29/11:** informe en versión final (sin aviso de borrador), `decisiones.docx` al día y link del video en la primera sección del README | **Agus:** revisión cruzada de todo el informe ([para-agus.md](para-agus.md)) |
 | 6. NetworkPolicies en GKE | Limitación y riesgo explicados en informe | Comprobar enforcement; elegir mantenimiento o conservar limitación explícita |
 | 7. TLS interno | Limitación y plan de migración explicados, alternativa admitida por devolución | No se implementó TLS interno ni se afirma que esté activo |
 | 8. CD | **Hecho el 29/11** (Mateo): WIF, environments y Secrets cargados; Pipelines 2 y 3 en `success` contra `tpi-validacion` (ver "Evidencia del 29/11") | — |
@@ -87,8 +87,7 @@ con la ventana nueva del 29/11 (21:36:20–21:36:31 UTC) en la que se trabaron 2
 
 - [ ] **Eventos de Cloudflare (9b)** del 29/11 21:36–21:37 UTC y del 27/11 16:08:30–16:09:30 UTC, anotados en este
   archivo y en el informe (o "sin eventos en Cloudflare").
-- [ ] **Revisar su sección del informe** (1.5 y lo que firma en la sección 2) y la de otro integrante, como
-  pide el punto 5.
+- [ ] **Revisión cruzada de todo el informe** (punto 5), con una sección "Revisión cruzada" al final.
 - [ ] **Commit, push y mover el tag `entrega-final`** al último commit.
 
 ## Para el integrante con Cloudflare
@@ -139,18 +138,16 @@ Para nueva corrida, preparar entorno de pruebas con cuota suficiente y guardar h
 python3 pilar3/loadtest/trace_bench.py --trace errores-http.jsonl --base-url https://sdmer.dpdns.org --bulks 100000 --repeat 1 --concurrency 32 --out diagnostico.csv
 ```
 
-Ese comando es una carga real: ejecutarlo sólo durante ventana coordinada con cuota adecuada. No se ejecutó
-en esta sesión. Publicar datos sin tokens ni IPs personales. La instrumentación sigue
+Ese comando es una carga real: ejecutarlo sólo durante ventana coordinada con cuota adecuada. Se ejecutó el 29/11
+(ver "Evidencia del 29/11" y [los resultados](../pilar3/loadtest/resultados/2026-11-29-cloudflare-100k/)). Publicar datos sin tokens ni IPs personales. La instrumentación sigue
 [campos oficiales de Traefik](https://doc.traefik.io/traefik/observe/logs-and-access-logs/).
 
 ## Configuración y validación del CD
 
-Configuración comprobada y completada el 29/11: variables `GCP_PROJECT_ID=tp3distribuidos`,
-`GCP_REGION=us-central1`, `GKE_CLUSTER=tp3`, `GKE_ZONE=us-central1-a` y
-`GATEWAY_URL=https://gateway.sdmer.dpdns.org`. Faltan `GCP_WIF_PROVIDER` y `GCP_DEPLOYER_SA`.
-Las listas de secretos y environments estaban vacías. La cuenta usada para integrar tiene permiso de escritura,
-sin administración; el responsable del repositorio debe configurar environments y sus protecciones.
-La máquina de esta revisión no tiene contexto Kubernetes ni acceso a la PC GPU/k3s. No se ejecutó despliegue.
+**Hecho el 29/11** (ver "Evidencia del 29/11" arriba): las seis variables (`GCP_PROJECT_ID`, `GCP_REGION`,
+`GKE_CLUSTER`, `GKE_ZONE`, `GCP_WIF_PROVIDER` y `GCP_DEPLOYER_SA`) más `GATEWAY_URL`, los environments
+`validation` y `production` (con aprobación) y sus Secrets están cargados; los Pipelines 2 y 3 corrieron contra
+`tpi-validacion` y el 3 desplegó en `tpi`. Los pasos que siguen quedan como referencia para repetirlo.
 
 1. Confirmar las cuatro variables públicas contra el cluster heredado y completar **variables de repositorio**
    `GCP_WIF_PROVIDER` y `GCP_DEPLOYER_SA` con identificadores existentes de GCP. WIF debe

@@ -1,5 +1,10 @@
 # Contrato v2 — TP Integrador · Grupo SDMER
 
+> **Documento del 20/11/2026.** Lo que cambió después: el premio pasó de PROP a **PPLNS** (27/11), el sistema se
+> sirve en `https://sdmer.dpdns.org` detrás de Cloudflare (27/11) y las correcciones de la devolución del 29/11 están
+> en [`correcciones-29-11.md`](correcciones-29-11.md). El estado al día de cada punto está en
+> [`contrato-1.md`](contrato-1.md).
+
 Borrador del 14/11/2026, **actualizado el 20/11/2026** con lo que ya se hizo. Junta lo que hay en
 `docs/contrato-1.md`, el Word *"Contrato SDMER ampliado puntos 1 a 4"* (13/11) y lo charlado después. Lo que
 dice "propuesta" lo confirma el grupo; lo que dice **Hecho** ya está programado y desplegado en GKE.
