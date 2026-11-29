@@ -20,8 +20,8 @@ creó una rama remota `dev`. El integrante con acceso ejecuta los pasos de GCP, 
 | 8. CD | **Hecho el 29/11** (Mateo): WIF, environments y Secrets cargados; Pipelines 2 y 3 en `success` contra `tpi-validacion` (ver "Evidencia del 29/11") | — |
 | 9a. Prefijo GPU | Implementado: presupuesto según tiempo real reciente; tests 14 s → 8 a 7 ceros | **Medido el 29/11** con la 1050 Ti: 8 ceros, 4,5 s de mediana, sin atraso ([resultados](../pilar3/loadtest/resultados/2026-11-29-gpu-auto/)) |
 | 9b. Cloudflare | Logs de acceso de Traefik activos en producción desde el 29/11 (con `Cf-Ray`, sin IP). Loki del 27/11: ni Traefik ni el coordinator registraron fallas en la corrida | **Agus:** eventos de Cloudflare de esa corrida (ver "Pendiente de Agus") |
-| 9c. 4 vs 8 CPU | Ejecutor y resumen admiten 10 corridas por punto | Ejecutar en hardware, publicar CSV y análisis nuevos |
-| 10. Video | Guía de cambios abajo | Grabar, editar y compartir enlace |
+| 9c. 4 vs 8 CPU | Ejecutor y resumen admiten 10 corridas por punto | **Medido el 29/11:** 10 corridas por punto, 20.000/20.000 tx confirmadas; hashrate 3,12 → 6,33 MH/s (2,03×), confirmado 5,0 → 14,1 tx/s (suerte del PoW) ([resultados](../pilar3/loadtest/resultados/2026-11-29-escalado/)) |
+| 10. Video | **Editado el 29/11** (Mateo): grabación real de la terminal con la GTX 1050 Ti en lugar del clip armado, sin la indicación del guion ni las notas internas del pie, cartel con quién habla, sin el silencio de la demo y placa de cierre | Que cada uno diga su nombre con su voz y demos más largas necesitan grabar de nuevo |
 
 Los tests locales usan Redis aislado (base 15). Los tests que necesitan despliegue no prueban por sí solos
 producción. El kit `bench.py`, `matrix.sh` y `plot.py` permanece intacto. El tag existente no acredita por sí solo

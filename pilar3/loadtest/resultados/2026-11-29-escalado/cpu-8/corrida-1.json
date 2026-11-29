@@ -1,0 +1,14 @@
+{
+  "cpu_miners": 8,
+  "run": 1,
+  "bulk": 1000,
+  "difficulty": "0000000",
+  "fragment_percent": 10.0,
+  "desde": 1795987225.626126,
+  "hasta": 1795987262.1650574,
+  "throughput_ingesta_tx_s": 114.2,
+  "tx_confirmadas": 1000,
+  "primera_tx_ts": 1795987226.551,
+  "ultimo_sello_ts": 1795987261.9964223,
+  "throughput_confirmado_tx_s": 28.212387910970687
+}

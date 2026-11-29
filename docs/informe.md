@@ -192,9 +192,21 @@ La mediana da 3×, pero no es un speedup real: los 8 pods comparten los 6 núcle
 puede afirmar es que 8 confirman más rápido en mediana y que la ingesta (119 tx/s) no depende de los mineros, la
 limita Cloudflare. Para cuantificar el speedup harían falta muchas más corridas.
 
-El ejecutor se actualizó el 29/11 a 10 corridas por punto (`REPEATS=10` por defecto), con resumen que acepta
-cantidades iguales de al menos 3. Es preparación, no nueva evidencia: tabla anterior conserva tres muestras
-reales hasta completar la nueva medición.
+**Repetido el 29/11 con 10 corridas por punto** (mismas condiciones, código de `a52ed11`;
+`pilar3/loadtest/resultados/2026-11-29-escalado/`). Las 20 corridas confirmaron sus 1.000 tx:
+
+| Mineros CPU | Confirmado (tx/s) por corrida | Mediana | Ingesta | Hashrate del pool |
+|---:|---|---:|---:|---:|
+| 4 | 3,3 · 5,6 · 3,9 · 19,6 · 3,7 · 5,2 · 4,9 · 8,3 · 9,6 · 3,6 | 5,0 | 117 | 3,12 MH/s |
+| 8 | 28,2 · 36,4 · 13,3 · 27,8 · 7,2 · 14,9 · 10,5 · 36,7 · 5,6 · 12,5 | 14,1 | 118 | 6,33 MH/s |
+
+Esta vez se midió también el hashrate real del pool (mediana de sus logs durante cada punto): duplicar los
+mineros lo duplicó (2,03×). El 2,8× de las confirmadas no puede superar ese número, así que es suerte del PoW: con
+prefijo 7 cada corrida depende de 1 o 2 bloques con tiempo exponencial (~86 s esperados con 4 pods, ~42 s con 8),
+y aun con 10 corridas los rangos se solapan. La conclusión es la misma que el 27/11, ahora con el dato que la
+sostiene: el minado escala ~2× con el doble de pods, la ingesta (~117 tx/s) la limita Cloudflare, y el
+throughput confirmado de pocas corridas no sirve para medir el speedup. La PC no estaba libre (render del video
+y un juego en paralelo): por eso el hashrate es la mitad que el 27/11, y está medido, no estimado. · Autor: Mateo
 
 ---
 
