@@ -13,7 +13,7 @@ creó una rama remota `dev`. El integrante con acceso ejecuta los pasos de GCP, 
 | 1. Comisiones del génesis | Implementado: `fee=0`, reserva sólo monto; cuentas firmadas conservan comisión | Desplegar y comprobar bloque nuevo |
 | 2. Spam del génesis | Implementado: 60 tx/IP/minuto configurable, Redis atómico, individual y bulk comparten cuota | Comprobar IP real detrás de Cloudflare y 429 |
 | 3. Suplantación de workers | Implementado: next/renew/release firmados, timestamp y nonce de un uso | Actualizar gateway y agentes CPU/GPU juntos y probar fallback HTTP |
-| 4. Tag entrega-final | Pendiente: debe señalar versión realmente entregada | Crear y publicar después de integrar, revisar y validar |
+| 4. Tag entrega-final | El equipo lo creó en `a5114e2`; se conservó sin mover | Comprobar que identifica la versión efectivamente entregada al cerrar pendientes |
 | 5. Informe y video en README | Revisión técnica actualizada; decisiones registradas | Revisión cruzada humana, exportación final y URL compartible del video |
 | 6. NetworkPolicies en GKE | Limitación y riesgo explicados en informe | Comprobar enforcement; elegir mantenimiento o conservar limitación explícita |
 | 7. TLS interno | Limitación y plan de migración explicados, alternativa admitida por devolución | No se implementó TLS interno ni se afirma que esté activo |
@@ -24,8 +24,8 @@ creó una rama remota `dev`. El integrante con acceso ejecuta los pasos de GCP, 
 | 10. Video | Guía de cambios abajo | Grabar, editar y compartir enlace |
 
 Los tests locales usan Redis aislado (base 15). Los tests que necesitan despliegue no prueban por sí solos
-producción. El kit `bench.py`, `matrix.sh` y `plot.py` permanece intacto. No crear el tag final sobre esta
-revisión mientras falten entregables.
+producción. El kit `bench.py`, `matrix.sh` y `plot.py` permanece intacto. El tag existente no acredita por sí solo
+que estén completas las validaciones y entregables pendientes.
 
 ## Para el integrante con Cloudflare
 
@@ -105,7 +105,8 @@ La máquina de esta revisión no tiene contexto Kubernetes ni acceso a la PC GPU
    Namespace/PVC de validación se eliminan sólo tras guardar evidencia y confirmar que son descartables.
 
 Pipeline 1/OpenTofu no es necesario para esta prueba. No ejecutarlo contra el cluster heredado sin revisar
-estado/importaciones. `entrega-final` se crea recién sobre commit integrado y validado, sin mover un tag existente.
+estado/importaciones. El responsable de entrega debe resolver la referencia final después de validar; esta
+revisión no mueve ni vuelve a publicar el tag `entrega-final` creado por el equipo.
 
 ### Comandos para el responsable de GCP
 
@@ -113,13 +114,13 @@ Desde su máquina autenticada, en la raíz del repo. Estos comandos de lectura c
 no habilitan NetworkPolicy ni cambian node pools:
 
 ```bash
-rtk proxy git switch main
-rtk proxy git pull --ff-only
-rtk proxy git rev-parse HEAD
-rtk proxy gcloud container clusters describe tp3 --project tp3distribuidos --zone us-central1-a --format='yaml(name,location,networkPolicy,networkConfig.datapathProvider)'
-rtk proxy gcloud container clusters get-credentials tp3 --project tp3distribuidos --zone us-central1-a
-rtk kubectl --context gke_tp3distribuidos_us-central1-a_tp3 get nodes
-rtk kubectl --context gke_tp3distribuidos_us-central1-a_tp3 -n tpi get deployments,statefulsets,pods,pvc
+git switch main
+git pull --ff-only
+git rev-parse HEAD
+gcloud container clusters describe tp3 --project tp3distribuidos --zone us-central1-a --format='yaml(name,location,networkPolicy,networkConfig.datapathProvider)'
+gcloud container clusters get-credentials tp3 --project tp3distribuidos --zone us-central1-a
+kubectl --context gke_tp3distribuidos_us-central1-a_tp3 get nodes
+kubectl --context gke_tp3distribuidos_us-central1-a_tp3 -n tpi get deployments,statefulsets,pods,pvc
 ```
 
 Después de completar variables, secrets y environments de los pasos 1–3, lanzar **uno por vez**. Cada run
@@ -128,19 +129,19 @@ el SHA; no lanzar Pipeline 3 si Pipeline 2 falló. Si `main` cambió entre ambos
 al mismo commit desde la interfaz de Actions o una rama temporal acordada; no mezclar imágenes y manifiestos.
 
 ```bash
-rtk gh workflow run 2-base-services.yml --ref main -f namespace=tpi-validacion
+gh workflow run 2-base-services.yml --ref main -f namespace=tpi-validacion
 # Esperar success del run anterior en Actions antes de ejecutar la siguiente línea.
-rtk gh workflow run 3-apps.yml --ref main -f namespace=tpi-validacion
-rtk kubectl --context gke_tp3distribuidos_us-central1-a_tp3 -n tpi-validacion get deployments,statefulsets,pods,pvc
+gh workflow run 3-apps.yml --ref main -f namespace=tpi-validacion
+kubectl --context gke_tp3distribuidos_us-central1-a_tp3 -n tpi-validacion get deployments,statefulsets,pods,pvc
 ```
 
 Para probar desde la PC, abrir dos terminales y dejar estos túneles corriendo. Sólo escuchan en localhost:
 
 ```bash
 # Terminal A: API y frontend de la cadena de validación.
-rtk kubectl --context gke_tp3distribuidos_us-central1-a_tp3 -n tpi-validacion port-forward service/coordinator 18080:80
+kubectl --context gke_tp3distribuidos_us-central1-a_tp3 -n tpi-validacion port-forward service/coordinator 18080:80
 # Terminal B: gateway para el agente ejecutado en esta misma PC, fuera de GCP.
-rtk kubectl --context gke_tp3distribuidos_us-central1-a_tp3 -n tpi-validacion port-forward service/gateway 18180:80
+kubectl --context gke_tp3distribuidos_us-central1-a_tp3 -n tpi-validacion port-forward service/gateway 18180:80
 ```
 
 En otra terminal, comprobar `http://127.0.0.1:18080/status` y registrar una cuenta en
@@ -150,8 +151,8 @@ El comando del motor y el alta de cuentas están en [Pilar 2](../pilar2/README.m
 `--no-websocket` para verificar next/renew/release HTTP firmados. No reutilizar secretos de producción.
 
 ```bash
-rtk proxy curl --fail http://127.0.0.1:18080/status
-rtk proxy python3 pilar2/tools/verify_chain.py --url http://127.0.0.1:18080
+curl --fail http://127.0.0.1:18080/status
+python3 pilar2/tools/verify_chain.py --url http://127.0.0.1:18080
 ```
 
 Las caídas se prueban sólo en `tpi-validacion`. `test_sistema.py` acepta `TPI_NAMESPACE=tpi-validacion`,
@@ -179,16 +180,16 @@ ghcr.io/mateoponti/tpintegradorsdypp/miner-cpu:b6b7dc5206ba20b054ef304d3d7ce75c5
 sha256:92226e8bcfee893929ba79328518d828052c3be5b95f0077d5ace48b681c78e4
 ```
 
-Ese SHA contiene el código integrado; los cambios posteriores de esta revisión son documentación. Para el
+Ese SHA contiene el agente actualizado; los cambios posteriores conservan su código e imagen. Para el
 k3s existente, definir `K3S_CONTEXT` con el nombre real obtenido de `kubectl config get-contexts -o name`.
 En la ventana coordinada con el gateway, estos comandos comprueban que los mineros están fuera de GCP y
 actualizan únicamente su imagen, conservando ConfigMap y Secrets existentes:
 
 ```bash
-rtk kubectl --context "${K3S_CONTEXT:?definir contexto del k3s local}" version -o json | rtk proxy python3 -c 'import json,sys; assert "k3s" in json.load(sys.stdin)["serverVersion"]["gitVersion"], "no es k3s"'
-rtk kubectl --context "$K3S_CONTEXT" get nodes -o json | rtk proxy python3 -c 'import json,sys; n=json.load(sys.stdin)["items"]; assert n and all(not x.get("spec",{}).get("providerID","").startswith("gce:") for x in n), "no minar en GCP"'
-rtk kubectl --context "$K3S_CONTEXT" -n tpi-miners set image deployment/miner-cpu miner=ghcr.io/mateoponti/tpintegradorsdypp/miner-cpu:b6b7dc5206ba20b054ef304d3d7ce75c59589fdb
-rtk kubectl --context "$K3S_CONTEXT" -n tpi-miners rollout status deployment/miner-cpu --timeout=300s
+kubectl --context "${K3S_CONTEXT:?definir contexto del k3s local}" version -o json | python3 -c 'import json,sys; assert "k3s" in json.load(sys.stdin)["serverVersion"]["gitVersion"], "no es k3s"'
+kubectl --context "$K3S_CONTEXT" get nodes -o json | python3 -c 'import json,sys; n=json.load(sys.stdin)["items"]; assert n and all(not x.get("spec",{}).get("providerID","").startswith("gce:") for x in n), "no minar en GCP"'
+kubectl --context "$K3S_CONTEXT" -n tpi-miners set image deployment/miner-cpu miner=ghcr.io/mateoponti/tpintegradorsdypp/miner-cpu:b6b7dc5206ba20b054ef304d3d7ce75c59589fdb
+kubectl --context "$K3S_CONTEXT" -n tpi-miners rollout status deployment/miner-cpu --timeout=300s
 ```
 
 Si cualquiera de las comprobaciones falla, detenerse antes de `set image`. La GPU usa `agent.py` del mismo
@@ -211,11 +212,12 @@ por estos cambios del agente.
   estable; el ajuste está probado localmente pero no medido aún en GPU.
 - **4/8 CPU:** ejecutar `escalado.sh` con `REPEATS=10`, GPU desconectada, misma carga/prefijo/fragmentación,
   cuotas y recursos controlados. Revisar plan sin `--run` primero. El script existente opera en `tpi` y k3s;
-  coordinar ventana para subir cuota y restaurarla después, o adaptar la ejecución a entorno aislado.
+  desde PR #24 sube `GENESIS_TX_PER_IP_MINUTE` a `GENESIS_QUOTA` (1.000.000 por defecto) durante la medición y
+  restaura el valor anterior al salir. Coordinar esa ventana; no hace falta parchear la cuota manualmente.
   El 429 invalida corrida, no se borra del resultado. Publicar 20 corridas reales, mediana y dispersión.
 - **Video:** reemplazar tramo ~3:40 por CUDA ejecutándose en GPU, presentar cada voz en intro/cierre, ampliar
   demos y recortar silencio ~6:30. No mostrar tokens, claves ni paneles con secretos. Compartir enlace accesible
   a cátedra y colocarlo en primera sección del README.
 - **Informe:** cada autor revisa su sección y otra ajena; registrar quién revisó y fecha. Incorporar mediciones
   nuevas y evidencia de CD, conservar limitaciones reales, exportar formato final junto con `decisiones.docx`.
-  Sólo entonces quitar nota de revisión pendiente y crear `entrega-final` en commit definitivo.
+  Sólo entonces quitar nota de revisión pendiente y comprobar la referencia `entrega-final` con el responsable.
