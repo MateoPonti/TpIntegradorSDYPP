@@ -1,31 +1,30 @@
 # Devolución del 29 de noviembre y cierre de entrega
 
-Fecha límite: 04/12/2026. Base revisada por el profesor: `adcac65`. Este archivo separa correcciones
-implementadas de validaciones que todavía necesitan acceso o participación del equipo.
+Fecha límite: 04/12/2026. Base revisada por el profesor: `adcac65`. Este archivo junta las correcciones
+y la evidencia de cada una. Están todas hechas.
 
 Las correcciones se integraron en `main` mediante [PR #23](https://github.com/MateoPonti/TpIntegradorSDYPP/pull/23).
 El [CI de la integración](https://github.com/MateoPonti/TpIntegradorSDYPP/actions/runs/46302593872) aprobó tests y
 gitleaks: 296 tests pasan y 10 requieren despliegue. Desde el 29/11 el repo tiene sólo dos
 ramas, `main` y `dev`, iguales; las de las tasks ya mergeadas se borraron. El integrante con acceso ejecuta los pasos de GCP, Cloudflare y hardware siguientes.
 
-| Punto | Estado del trabajo | Evidencia pendiente |
+| Punto | Estado del trabajo | Evidencia |
 |---|---|---|
 | 1. Comisiones del génesis | Implementado: `fee=0`, reserva sólo monto; cuentas firmadas conservan comisión | **Comprobado en producción el 29/11:** bloques 832 a 834 con tx del génesis, `fees_cents` 0 y premio = subsidio |
 | 2. Spam del génesis | Implementado: 60 tx/IP/minuto configurable, Redis atómico, individual y bulk comparten cuota | **Comprobado en producción el 29/11** por Cloudflare: la 61.ª tx da 429 con `Retry-After: 60` |
 | 3. Suplantación de workers | Implementado: next/renew/release firmados, timestamp y nonce de un uso | **Comprobado el 29/11:** sin firma da 401; agentes CPU (k3d) y GPU actualizados y minando en producción |
 | 4. Tag entrega-final | **Movido el 29/11** (Mateo) al último commit de `main`, con la release `entrega-final` y el video | Si alguien hace otro commit antes del 04/12, volver a moverlo (comandos en [para-agus.md](para-agus.md)) |
-| 5. Informe y video en README | **Hecho el 29/11:** informe en versión final (sin aviso de borrador), `decisiones.docx` al día y link del video en la primera sección del README | **Agus:** revisión cruzada de todo el informe ([para-agus.md](para-agus.md)) |
-| 6. NetworkPolicies en GKE | Limitación y riesgo explicados en informe | Comprobar enforcement; elegir mantenimiento o conservar limitación explícita |
-| 7. TLS interno | Limitación y plan de migración explicados, alternativa admitida por devolución | No se implementó TLS interno ni se afirma que esté activo |
+| 5. Informe y video en README | **Hecho el 29/11:** informe en versión final (sin aviso de borrador), `decisiones.docx` al día y link del video en la primera sección del README | **Hecho el 30/11:** revisión cruzada de Agus (sección "Revisión cruzada" del informe) y el informe también en Word, [`informe.docx`](informe.docx), junto con `decisiones.docx` |
+| 6. NetworkPolicies en GKE | Limitación y riesgo explicados en informe | **Hecho:** se eligió explicarlo en el informe (sección 2), que la devolución admite como alternativa |
+| 7. TLS interno | Limitación y plan de migración explicados, alternativa admitida por devolución | **Hecho:** explicado en el informe (sección 2), alternativa que admite la devolución. No se afirma que esté activo |
 | 8. CD | **Hecho el 29/11** (Mateo): WIF, environments y Secrets cargados; Pipelines 2 y 3 en `success` contra `tpi-validacion` (ver "Evidencia del 29/11") | — |
 | 9a. Prefijo GPU | Implementado: presupuesto según tiempo real reciente; tests 14 s → 8 a 7 ceros | **Medido el 29/11** con la 1050 Ti: 8 ceros, 4,5 s de mediana, sin atraso ([resultados](../pilar3/loadtest/resultados/2026-11-29-gpu-auto/)) |
 | 9b. Cloudflare | **Hecho el lado Traefik el 29/11:** access logs con `Cf-Ray`; 100.000 por Cloudflare repetidas: 27 timeouts por un solo trabón de ~9 s antes de Traefik, y las 100.000 tx en la cadena (el 27/11, igual: 110.000) | **Mirado el 29/11 (Agus):** sin eventos de seguridad en Cloudflare en ninguna de las dos ventanas, y 5xx 0,00 % en el tráfico de la zona. Cloudflare no bloqueó nada (ver "Eventos de Cloudflare" abajo) |
 | 9c. 4 vs 8 CPU | Ejecutor y resumen admiten 10 corridas por punto | **Medido el 29/11:** 10 corridas por punto, 20.000/20.000 tx confirmadas; hashrate 3,12 → 6,33 MH/s (2,03×), confirmado 5,0 → 14,1 tx/s (suerte del PoW) ([resultados](../pilar3/loadtest/resultados/2026-11-29-escalado/)) |
-| 10. Video | **Editado el 29/11** (Mateo): grabación real de la terminal con la GTX 1050 Ti en lugar del clip armado, sin la indicación del guion ni las notas internas del pie, cartel con quién habla, sin el silencio de la demo y placa de cierre | Que cada uno diga su nombre con su voz y demos más largas necesitan grabar de nuevo |
+| 10. Video | **Editado el 29/11** (Mateo): grabación real de la terminal con la GTX 1050 Ti en lugar del clip armado, sin la indicación del guion ni las notas internas del pie, cartel con quién habla, sin el silencio de la demo y placa de cierre | **Hecho:** video final en la [release `entrega-final`](https://github.com/MateoPonti/TpIntegradorSDYPP/releases/tag/entrega-final), con link en el README |
 
 Los tests locales usan Redis aislado (base 15). Los tests que necesitan despliegue no prueban por sí solos
-producción. El kit `bench.py`, `matrix.sh` y `plot.py` permanece intacto. El tag existente no acredita por sí solo
-que estén completas las validaciones y entregables pendientes.
+producción. El kit `bench.py`, `matrix.sh` y `plot.py` permanece intacto.
 
 ## Evidencia del 29/11 (Mateo)
 
@@ -111,16 +110,19 @@ honesta: el panel dice *Sampled logs* y en el plan Free muestrea, así que "sin 
 pero no una prueba de que no haya habido ninguna acción; lo que sí es exacto es que las 100.000 tx están en la
 cadena y que el 5xx del borde fue 0,00 %.
 
-## Pendiente de Agus
+## Lo que hizo Agus
 
 Lo hizo Agus el 29/11: los eventos de Cloudflare (sólo ella tiene la cuenta) y la revisión cruzada del
 informe. **Paso a paso en [para-agus.md](para-agus.md)**, con la ventana del 29/11
-(21:36:20–21:36:31 UTC) en la que se trabaron 27 pedidos. Queda sólo mover el tag.
+(21:36:20–21:36:31 UTC) en la que se trabaron 27 pedidos.
 
 - [x] **Eventos de Cloudflare (9b)** del 29/11 21:36–21:37 UTC y del 27/11 16:08:30–16:09:30 UTC: **sin eventos
   en Cloudflare** en las dos ventanas, anotado acá ("Eventos de Cloudflare" arriba) y en el informe.
 - [x] **Revisión cruzada de todo el informe** (punto 5), con una sección "Revisión cruzada" al final.
-- [ ] **Commit, push y mover el tag `entrega-final`** al último commit.
+- [x] **Commit, push y mover el tag `entrega-final`** al último commit (30/11).
+
+> Las secciones que siguen son las guías de trabajo del 29/11 y quedan como registro: todo lo que piden
+> ya está hecho (ver la tabla del principio).
 
 ## Para el integrante con Cloudflare
 

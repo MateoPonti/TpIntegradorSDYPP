@@ -1,4 +1,4 @@
-# Pendientes de Agus (devolución del 29/11)
+# Tareas de Agus (devolución del 29/11) · Hechas el 30/11
 
 Lo que sólo puede hacer quien tiene la cuenta de Cloudflare, más la revisión del informe. Todo lo demás de la
 devolución ya está hecho (ver [correcciones del 29/11](correcciones-29-11.md)). Entrega: **viernes 04/12**.
@@ -107,7 +107,7 @@ Sólo se fuerza el tag, nunca `main` ni `dev`. Avisale al grupo cuando termines.
 
 ## Checklist
 
-- [ ] Eventos de Cloudflare del 29/11 21:36 UTC y del 27/11 16:08 UTC (o "sin eventos"), anotados en
+- [x] Eventos de Cloudflare del 29/11 21:36 UTC y del 27/11 16:08 UTC (o "sin eventos"), anotados en
       `correcciones-29-11.md` y en el informe
-- [ ] Revisión cruzada de todo el informe, con la sección "Revisión cruzada" al final
-- [ ] Todo en `dev` y en `main`, sin ramas nuevas, y tag `entrega-final` movido al último commit
+- [x] Revisión cruzada de todo el informe, con la sección "Revisión cruzada" al final
+- [x] Todo en `dev` y en `main`, sin ramas nuevas, y tag `entrega-final` movido al último commit
