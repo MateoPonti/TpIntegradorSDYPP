@@ -50,13 +50,14 @@ motor que lanza: `pilar1/cpu/miner_cpu.py` o el binario CUDA `miner_gpu`.
 | [`pilar1/`](pilar1/) | 1 · Minero CUDA | Kit de la cátedra, el kernel `gpu/miner_gpu.cu` y un minero CPU multiproceso con el mismo contrato |
 | [`pilar2/`](pilar2/) | 2 · Sistema distribuido | coordinator, pool, gateway, notifier, mineros y `docker compose` para correr todo local |
 | [`pilar3/`](pilar3/) | 3 · GKE y escalado | OpenTofu, manifiestos de GKE y del k3s local (KEDA), pruebas de carga |
-| [`docs/`](docs/) | — | Decisiones de diseño, componentes y diagramas |
+| [`docs/`](docs/) | — | Informe final, decisiones de diseño, componentes y diagramas |
 | `.github/workflows/` | — | CI (gitleaks + tests), Pilar 1 (nvcc) y los pipelines 1 a 4 |
 
 Cada pilar tiene su README con cómo ejecutarlo, su diagrama y sus decisiones de diseño.
 
 ## Documentación
 
+- [`docs/informe.docx`](docs/informe.docx) (fuente en [`docs/informe.md`](docs/informe.md)): el informe final.
 - [`docs/decisiones.docx`](docs/decisiones.docx): las decisiones de diseño y por qué.
 - [`docs/componentes.docx`](docs/componentes.docx): qué hace cada pieza.
 - [`docs/contrato-1.md`](docs/contrato-1.md): el contrato del grupo SDMER (puntos 1 a 5) y su estado.
