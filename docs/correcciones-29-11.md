@@ -19,7 +19,7 @@ ramas, `main` y `dev`, iguales; las de las tasks ya mergeadas se borraron. El in
 | 7. TLS interno | Limitación y plan de migración explicados, alternativa admitida por devolución | No se implementó TLS interno ni se afirma que esté activo |
 | 8. CD | **Hecho el 29/11** (Mateo): WIF, environments y Secrets cargados; Pipelines 2 y 3 en `success` contra `tpi-validacion` (ver "Evidencia del 29/11") | — |
 | 9a. Prefijo GPU | Implementado: presupuesto según tiempo real reciente; tests 14 s → 8 a 7 ceros | **Medido el 29/11** con la 1050 Ti: 8 ceros, 4,5 s de mediana, sin atraso ([resultados](../pilar3/loadtest/resultados/2026-11-29-gpu-auto/)) |
-| 9b. Cloudflare | **Hecho el lado Traefik el 29/11:** access logs con `Cf-Ray`; 100.000 por Cloudflare repetidas: 27 timeouts por un solo trabón de ~9 s antes de Traefik, y las 100.000 tx en la cadena (el 27/11, igual: 110.000) | **Agus:** qué vio Cloudflare a las 21:36:20 del 29/11 y 16:08:52 del 27/11 ([para-agus.md](para-agus.md)) |
+| 9b. Cloudflare | **Hecho el lado Traefik el 29/11:** access logs con `Cf-Ray`; 100.000 por Cloudflare repetidas: 27 timeouts por un solo trabón de ~9 s antes de Traefik, y las 100.000 tx en la cadena (el 27/11, igual: 110.000) | **Mirado el 29/11 (Agus):** sin eventos de seguridad en Cloudflare en ninguna de las dos ventanas, y 5xx 0,00 % en el tráfico de la zona. Cloudflare no bloqueó nada (ver "Eventos de Cloudflare" abajo) |
 | 9c. 4 vs 8 CPU | Ejecutor y resumen admiten 10 corridas por punto | **Medido el 29/11:** 10 corridas por punto, 20.000/20.000 tx confirmadas; hashrate 3,12 → 6,33 MH/s (2,03×), confirmado 5,0 → 14,1 tx/s (suerte del PoW) ([resultados](../pilar3/loadtest/resultados/2026-11-29-escalado/)) |
 | 10. Video | **Editado el 29/11** (Mateo): grabación real de la terminal con la GTX 1050 Ti en lugar del clip armado, sin la indicación del guion ni las notas internas del pie, cartel con quién habla, sin el silencio de la demo y placa de cierre | Que cada uno diga su nombre con su voz y demos más largas necesitan grabar de nuevo |
 
@@ -77,18 +77,49 @@ milisegundos los pedidos que sí llegaban: el trabón fue antes de Traefik. **En
 100.000 tx de la corrida**: los 27 llegaron después de los 10 s y se aceptaron. Mirando así el 27/11: 110.000 tx
 exactas en las corridas de 10.000 y 100.000, y el mismo hueco de ~9 s a las 16:08:52 UTC. Los "28 pedidos
 perdidos" tampoco se perdieron. Detalle en
-[resultados del 29/11](../pilar3/loadtest/resultados/2026-11-29-cloudflare-100k/). Falta qué vio Cloudflare en
-esos dos momentos (pendiente de Agus).
+[resultados del 29/11](../pilar3/loadtest/resultados/2026-11-29-cloudflare-100k/).
+
+**Eventos de Cloudflare (9b), del panel de la zona `sdmer.dpdns.org` (29/11, Agus).** Security → Analytics →
+Events, con el selector en **UTC**, en las dos ventanas del trabón:
+
+| Ventana (UTC) | Qué muestra Cloudflare |
+|---|---|
+| **29/11, 21:30 a 21:45** (el trabón arrancó 21:36:20) | *No firewall events found matching your filters*: **ningún evento** ([captura](../pilar3/loadtest/resultados/2026-11-29-cloudflare-100k/cloudflare-eventos-2026-11-29-2130-2145utc.jpg)) |
+| **27/11, 16:00 a 16:20** (el hueco fue 16:08:52) | Lo mismo: **ningún evento** ([captura](../pilar3/loadtest/resultados/2026-11-29-cloudflare-100k/cloudflare-eventos-2026-11-27-1600-1620utc.jpg)) |
+
+Que el 27/11 esté vacío **no es falta de retención**: pidiendo el día entero, ese día sí tiene eventos (uno a
+las 19:00:52 UTC desde Corea y los del Browser Integrity Check de abajo), y la lista viene ordenada de más
+nueva a más vieja sin nada entre las 19:00:52 y las 15:13:05. O sea que en las dos ventanas **Cloudflare no
+bloqueó, no desafió ni limitó nada**.
+
+Lo único que Cloudflare sí bloqueó del tráfico del grupo fue **antes** de esa corrida, y ya estaba explicado:
+el **27/11 entre las 15:12:59 y las 15:13:05 UTC**, unos 22 eventos muestreados, acción `Block`, servicio
+**Browser Integrity Check**, sobre `gateway.sdmer.dpdns.org` `GET /miners/challenge?miner_id=…`, user agent
+`Python-urllib/3.12`, desde la IP de la PC que mide (AS7303 Telecom Argentina; Ray ID de uno:
+`a612132b2f369b1a`). Son los **agentes mineros**, no `bench.py`, y 47 minutos antes de la corrida de 100.000
+(16:00–16:13 UTC). Es el error 1010 por el que el BIC quedó apagado en toda la zona, ya anotado en
+[`pilar3/README.md`](../pilar3/README.md).
+
+En **Analytics → Traffic** de la zona, las últimas 24 h (que contienen la corrida del 29/11): 137,2 k pedidos,
+135,7 k con 2xx y **3 respuestas 5xx en total, tasa de error 5xx 0,00 %**; el path más pedido es
+`/transactions` con 120,59 k. Los 27 timeouts **no volvieron como 520/522/524**: Cloudflare no cortó esos
+pedidos, los entregó tarde. (Las 3 respuestas 5xx son del cambio de pod de Traefik, ya anotado arriba.)
+
+**Conclusión del 9b:** el trabón de ~9 s no lo causó una regla de Cloudflare. Queda como latencia del camino
+cliente → edge → balanceador de GCP, que es lo que ya decían la cadena y los access logs de Traefik. Salvedad
+honesta: el panel dice *Sampled logs* y en el plan Free muestrea, así que "sin eventos" es evidencia fuerte
+pero no una prueba de que no haya habido ninguna acción; lo que sí es exacto es que las 100.000 tx están en la
+cadena y que el 5xx del borde fue 0,00 %.
 
 ## Pendiente de Agus
 
-Lo hace Agus: los eventos de Cloudflare (sólo ella tiene la cuenta) y la revisión del informe. **Paso a paso en
-[para-agus.md](para-agus.md)**,
-con la ventana nueva del 29/11 (21:36:20–21:36:31 UTC) en la que se trabaron 27 pedidos.
+Lo hizo Agus el 29/11: los eventos de Cloudflare (sólo ella tiene la cuenta) y la revisión cruzada del
+informe. **Paso a paso en [para-agus.md](para-agus.md)**, con la ventana del 29/11
+(21:36:20–21:36:31 UTC) en la que se trabaron 27 pedidos. Queda sólo mover el tag.
 
-- [ ] **Eventos de Cloudflare (9b)** del 29/11 21:36–21:37 UTC y del 27/11 16:08:30–16:09:30 UTC, anotados en este
-  archivo y en el informe (o "sin eventos en Cloudflare").
-- [ ] **Revisión cruzada de todo el informe** (punto 5), con una sección "Revisión cruzada" al final.
+- [x] **Eventos de Cloudflare (9b)** del 29/11 21:36–21:37 UTC y del 27/11 16:08:30–16:09:30 UTC: **sin eventos
+  en Cloudflare** en las dos ventanas, anotado acá ("Eventos de Cloudflare" arriba) y en el informe.
+- [x] **Revisión cruzada de todo el informe** (punto 5), con una sección "Revisión cruzada" al final.
 - [ ] **Commit, push y mover el tag `entrega-final`** al último commit.
 
 ## Para el integrante con Cloudflare

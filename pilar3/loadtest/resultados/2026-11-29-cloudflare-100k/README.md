@@ -34,8 +34,18 @@ corrida de 10.000 más la de 100.000), así que los 28 "errores" de ese día tam
 hueco igual, de ~9 s, desde las **16:08:52 UTC** (el otro, de 15:59:49 a 15:59:59, es la pausa entre las dos
 corridas).
 
-**Qué falta:** qué pasó en Cloudflare en esos segundos (21:36:20 del 29/11 y 16:08:52 del 27/11). Está en el
-panel de Cloudflare: [para-agus.md](../../../../docs/para-agus.md).
+**Y Cloudflare no bloqueó nada** (mirado en el panel el 29/11). En Security Events de la zona no hay un solo
+evento en las dos ventanas del trabón —29/11 21:30–21:45 y 27/11 16:00–16:20 UTC—, y no es falta de retención:
+pidiendo el 27/11 entero sí aparecen eventos de ese día. En el tráfico de la zona, 3 respuestas 5xx en 137,2 k
+pedidos (0,00 %), así que los 27 timeouts tampoco volvieron como 520/522/524. Queda como latencia del camino
+cliente → edge → balanceador de GCP. Capturas:
+[29/11](cloudflare-eventos-2026-11-29-2130-2145utc.jpg) ·
+[27/11](cloudflare-eventos-2026-11-27-1600-1620utc.jpg). Detalle en
+[`docs/correcciones-29-11.md`](../../../../docs/correcciones-29-11.md).
+
+Salvedad: el panel dice *Sampled logs* y el plan Free muestrea, así que "sin eventos" es evidencia fuerte pero
+no prueba que no haya habido ninguna acción. Lo exacto es que las 100.000 tx están en la cadena y que el 5xx
+del borde fue 0,00 %.
 
 ## Notas
 
