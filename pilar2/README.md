@@ -599,6 +599,8 @@ cobra lo mismo que el que estuvo desde el principio. Con **PPLNS** lo que cuenta
   `reward_cents + carry` y deja el carry en 0. Las dos cosas las hace `SEAL_LUA`, en el mismo script atómico que
   escribe el bloque, y los centavos se calculan desde las transacciones que **de verdad** quedaron en el lote que
   se sella: si el líder se cae entre armar y sellar, el premio no se duplica ni se pierde.
+  Antes del carry (merge del PR #13, 27/11 03:45 UTC; en producción, hasta el bloque 609) ese premio se perdía:
+  `verify_chain.py` verifica esos bloques con la regla de entonces y suma lo perdido en `premio_perdido_antes_del_carry`.
 
 ### WebSocket de los mineros (punto 4 del Contrato SDMER, 20/11/2026)
 

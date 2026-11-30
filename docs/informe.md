@@ -48,6 +48,9 @@ rango distinto de nonces, con Proof of Work `md5(base + str(nonce))`. Corre en `
 - Premio PPLNS con N = 2 y `reward:carry` cuando un bloque no tiene shares (Task 12): el 27/11 el bloque 610
   no tenía a quién pagarle y el premio pasó al siguiente sin perderse. Sigue en la cadena publicada: el 610 se
   selló sin tx de premio y el 611 pagó 100,20 de una vez (`reward-610`), los dos premios juntos.
+  Los bloques sellados antes de ese cambio (hasta el 609) siguen la regla de entonces, en la que ese premio se
+  perdía (155,00 en total): `verify_chain.py` los verifica con esa regla y la cadena publicada da 0 bloques
+  inválidos en 1.111 (30/11).
 
 ### 1.4 Notifier y front · Autor: Justino
 

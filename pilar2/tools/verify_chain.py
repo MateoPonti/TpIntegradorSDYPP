@@ -19,6 +19,9 @@ import sys
 import urllib.request
 
 REWARD_SENDER = "recompensa"
+# Merge del carry (PR #13, Task 12): 27/11/2026 03:45:01 UTC. Antes, el premio de un bloque sin a quién pagarle se
+# perdía; los bloques sellados antes (en producción, hasta el 609) se verifican con esa regla.
+CARRY_DESDE_TS = 1795751101.0
 
 
 def get(url: str):
@@ -43,6 +46,8 @@ def check_rewards(block: dict, prev_block: dict | None, carry: int = 0) -> tuple
         return (["hay premio sin bloque anterior"] if rewards else []), carry
     debido = prev_block.get("reward_cents", 0)
     if not rewards:
+        if block.get("timestamp", CARRY_DESDE_TS) < CARRY_DESDE_TS:
+            return [], carry  # antes del carry ese premio se perdía (premio_perdido en verify)
         return [], carry + debido  # nadie a quien pagarle: queda para el bloque siguiente
     errors = []
     if any(t.get("reward_for") != prev_block["index"] for t in rewards):
@@ -101,16 +106,20 @@ def verify(base_url: str) -> int:
     base_url = base_url.rstrip("/")
     height = get(f"{base_url}/chain?limit=1")["height"]
     economy = get(f"{base_url}/status").get("economy")
-    prev, prev_block, bad, carry = "0" * 32, None, 0, 0
+    prev, prev_block, bad, carry, perdido = "0" * 32, None, 0, 0, 0
     for i in range(height):
         block = get(f"{base_url}/blocks/{i}")
         errors, carry = check_block(block, prev, prev_block, economy, carry)
+        if (prev_block and block["timestamp"] < CARRY_DESDE_TS
+                and not any(t["sender"] == REWARD_SENDER for t in block["transactions"])):
+            perdido += prev_block.get("reward_cents", 0)
         status = "ok" if not errors else "; ".join(errors)
         pend = f" premio_acumulado={carry}" if carry else ""
         print(f"#{i} {block['block_hash']} prefix={block['prefix']!r} txs={len(block['transactions'])} {status}{pend}")
         bad += bool(errors)
         prev, prev_block = block["block_hash"], block
-    print(f"altura={height} bloques_invalidos={bad} premio_sin_pagar={carry}")
+    print(f"altura={height} bloques_invalidos={bad} premio_sin_pagar={carry} "
+          f"premio_perdido_antes_del_carry={perdido}")
     return 1 if bad else 0
 
 

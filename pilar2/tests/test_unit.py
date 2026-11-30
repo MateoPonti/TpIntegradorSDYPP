@@ -615,6 +615,16 @@ def test_verify_chain_acepta_el_premio_acumulado():
     assert errores and "acumulado" in errores[0]
 
 
+def test_verify_chain_antes_del_carry_el_premio_se_perdia():
+    """Bloques sellados antes del merge del carry (en producción, hasta el 609): un bloque sin premio no
+    acumula, porque con el código de entonces ese premio se perdía. Después del merge sí acumula."""
+    prev = {"index": 1, "reward_cents": 5000}
+    viejo = {"transactions": [], "timestamp": verify_chain.CARRY_DESDE_TS - 1}
+    assert verify_chain.check_rewards(viejo, prev) == ([], 0)
+    nuevo = {"transactions": [], "timestamp": verify_chain.CARRY_DESDE_TS + 1}
+    assert verify_chain.check_rewards(nuevo, prev) == ([], 5000)
+
+
 # ---- C5: SIGTERM del minero (Task 7) ----
 
 def _miner_de_prueba(tasks=()):
